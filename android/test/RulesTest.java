@@ -32,11 +32,11 @@ public class RulesTest {
     public static void main(String[] a) {
         Decision d;
         screen("instagram"); igTabs("feed_tab"); add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); Node f = add("list", 0, 100, 1440, 2800); f.scrollable = true;
-        d = is("IG home", Kind.COVER, "home feed"); check("goes to messages", d.jump != null && d.jump.id.equals("direct_tab") && d.bottom == 2800);
+        d = is("IG home", Kind.COVER, "home feed"); check("stories stay, page is held, nothing jumps", d.jump == null && d.top == 720 && d.stripTop == 100 && d.row != null && d.bottom == 2800);
         for (Node x : s.nodes) if (x.t >= 720) x.visible = false; s.shielded = true;
         is("IG home while already covered", Kind.COVER, "home feed");
         screen("instagram"); igTabs("feed_tab"); f = add("list", 0, 100, 1440, 2800); f.scrollable = true; Node h = in(f, "row_feed_photo_profile_imageview", 20, 900, 180, 1060); h.desc = "ana has an unseen story";
-        d = is("IG home, scrolled past stories", Kind.COVER, "home feed"); check("goes to messages too", d.jump != null);
+        d = is("IG home, scrolled past stories", Kind.COVER, "looking for stories"); check("goes to the top first", d.toTop != null && d.toTop.id.equals("feed_tab") && d.jump == null); s.noStories = true; d = is("IG home, stories never came", Kind.COVER, "home without stories"); check("then to messages", d.jump.id.equals("direct_tab"));
         screen("instagram"); igTabs("clips_tab"); add("clips_viewer_view_pager", 0, 0, 1440, 2800);
         d = is("IG Reels tab", Kind.COVER, "Reels tab"); check("jumps to DMs", d.jump.id.equals("direct_tab"));
         screen("instagram"); igTabs("clips_tab"); is("IG Reels tab, still loading", Kind.COVER, "Reels tab");
@@ -59,13 +59,13 @@ public class RulesTest {
         screen("instagram"); igTabs("search_tab"); s.from = "profile"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG friend's posts from their profile", Kind.ALLOW, "posts on a profile");
         screen("instagram"); igTabs("search_tab"); add("follow_list_container", 0, 300, 1440, 2800); is("IG follower list", Kind.ALLOW, "follower list");
         screen("instagram"); s.shielded = true; s.shieldTop = 720; s.shieldBottom = 2800; add("direct_thread_header", 0, 100, 1440, 300); add("reel_viewer_root", 0, 0, 1440, 400).visible = false; is("IG hidden view outside the cover is ignored", Kind.ALLOW, "chat");
-        screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); d = is("IG inbox with tabs", Kind.ALLOW, "messages"); check("Home and Reels blocked, DMs free", d.guard != null && d.guard[0] == 0 && d.guard[2] == 576);
+        screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); d = is("IG inbox with tabs", Kind.ALLOW, "messages"); check("only Reels blocked from the inbox", d.guard != null && d.guard[0] == 288 && d.guard[2] == 576);
         s.guard = d.guard; for (Node x : s.nodes) if (x.id.equals("clips_tab")) x.visible = false; check("stays blocked while our stop hides it", Rules.decide(s).guard != null);
         s.keyboardTop = 1900; check("not while typing", Rules.decide(s).guard == null); s.keyboardTop = 3120;
         add("bottom_sheet_container", 0, 1500, 1440, 3000); check("not under a slide-up menu", Rules.decide(s).guard == null);
         screen("facebook"); fb(0); Node fr = tray(700, 1300); d = is("FB home, held from the top", Kind.COVER, "Facebook feed"); check("page held from tabs to cover, stories can move", d.stripTop == 450 && d.top == 1300 && d.row == fr);
         for (Node x : s.nodes) if (x.t >= 450) x.visible = false; s.shielded = true; s.shieldTop = d.stripTop; s.shieldBottom = d.bottom; d = Rules.decide(s); check("still finds stories under the hold", d.top == 1300 && d.stripTop == 450);
-        screen("instagram"); igTabs("feed_tab"); add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); d = Rules.decide(s); check("Home and Reels buttons both blocked", d.guard != null && d.guard[0] == 0 && d.guard[2] == 576);
+        screen("instagram"); igTabs("feed_tab"); add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); d = Rules.decide(s); check("only the Reels button is blocked", d.guard != null && d.guard[0] == 288 && d.guard[2] == 576);
         screen("youtube"); s.canGoBack = true; desc("Home", 0, 2800, 288, 2990); add("reel_recycler", 0, 0, 1440, 2800); check("Short from a thumbnail goes back", Rules.decide(s).backFirst);
         screen("facebook"); s.wallBlocked = false; fb(0); tray(700, 1300); d = is("FB wall allowed", Kind.ALLOW, "Facebook wall"); check("Reels button still blocked", d.guard != null);
         screen("facebook"); s.wallBlocked = false; fb(1); is("FB Reels tab, wall allowed", Kind.COVER, "Facebook Reels");
