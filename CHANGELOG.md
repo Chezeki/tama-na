@@ -1,5 +1,13 @@
 # Changes
 
+## 1.6
+
+- Instagram's Home takes you to your messages. Profiles stay open. Press Back twice in your inbox to leave
+- Reels in a chat are locked before they open, not after
+- Tama Na is quick from the moment an app opens, not only after the first touch
+- Facebook reels on your wall send you back. One a friend sends you still plays
+- The PC version works the same as 1.5
+
 ## 1.5
 
 - Reels from a chat lock while they are still opening, and a finger already swiping is let go
