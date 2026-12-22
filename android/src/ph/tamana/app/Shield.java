@@ -28,6 +28,9 @@ final class Shield {
         void guardTapped();
         void moveRow(boolean forward);
         void touched();
+        /** A tap on the button band. True when it has been dealt with. */
+        boolean floorTap(float x, float y);
+        void stripTap();
         void touch(float x, float y, float toX, float toY, long ms);
     }
 
@@ -45,6 +48,7 @@ final class Shield {
     private int wantTop, wantHeight;
     private String look = "";
     private long shownAt;
+    private boolean curtain;
 
     Shield(AccessibilityService s, Host h) {
         svc = s; host = h;
@@ -61,19 +65,51 @@ final class Shield {
         p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(old, p); } catch (RuntimeException ignored) { }
         // Stay at least a moment, or a quick exit turns into a flicker.
-        long wait = Math.max(0, 320 - (SystemClock.uptimeMillis() - shownAt));
-        old.animate().alpha(0f).setStartDelay(wait).setDuration(200).start();
-        ui.postDelayed(new Runnable() { @Override public void run() { drop(old); } }, wait + 230);
+        // Only curtains need that. A cover you are walking away from should be gone.
+        long wait = curtain ? Math.max(0, 320 - (SystemClock.uptimeMillis() - shownAt)) : 0, fade2 = curtain ? 200 : 110;
+        old.animate().alpha(0f).setStartDelay(wait).setDuration(fade2).start();
+        ui.postDelayed(new Runnable() { @Override public void run() { drop(old); } }, wait + fade2 + 30);
     }
 
     /** Everything off, right now. */
     void clearAll() {
         View old = view; view = null; kind = Rules.Kind.ALLOW; look = "";
         if (old != null) drop(old);
-        guard(null); strip(0, 0, false); watch(false);
+        guard(null); strip(0, 0, false); floor(null, null); watch(false);
     }
 
     private void drop(View v) { try { wm.removeView(v); } catch (RuntimeException ignored) { } }
+
+    private boolean faded;
+
+    /** The cover steps out of sight at once, but still blocks touches until we know where we ended up. */
+    void fadeCover() {
+        if (view == null || kind != Rules.Kind.COVER) return;
+        faded = true;
+        view.animate().alpha(0f).setStartDelay(0).setDuration(110).start();
+    }
+
+    private Lock floor;
+    private String floorAt = "";
+
+    /** The band behind the bottom buttons. Paints over the gaps around a floating bar, and lets only taps through. */
+    void floor(final int[] band, int[] hole) {
+        String at = java.util.Arrays.toString(band) + java.util.Arrays.toString(hole);
+        if (floor != null && at.equals(floorAt)) return;
+        if (floor != null) { drop(floor); floor = null; }
+        if (band == null || band[1] <= band[0]) return;
+        floorAt = at;
+        final Lock v = new Lock(svc, "", false);
+        v.isFloor = true;
+        if (hole != null) v.hole = new RectF(hole[0], hole[1] - band[0], hole[2], hole[3] - band[0]);
+        v.own = params(WindowManager.LayoutParams.MATCH_PARENT, band[1] - band[0], 0, band[0]);
+        try { wm.addView(v, v.own); floor = v; } catch (RuntimeException e) { return; }
+        v.post(new Runnable() { @Override public void run() {
+            if (floor != v) return;
+            int[] p = new int[2]; v.getLocationOnScreen(p);
+            if (p[1] != band[0] && Math.abs(band[0] - p[1]) < 400) { v.own.y += band[0] - p[1]; try { wm.updateViewLayout(v, v.own); } catch (RuntimeException ignored) { } }
+        } });
+    }
 
     private View watcher;
 
@@ -185,6 +221,7 @@ final class Shield {
         int height = bottom - top;
         String l = k + title + line + button + sideways + (height < 260 * dp);
         if (view != null && k == kind && l.equals(look)) {
+            if (faded) { faded = false; view.animate().alpha(1f).setStartDelay(0).setDuration(160).start(); }
             if (top != wantTop || height != wantHeight) {
                 lp.y += top - wantTop; lp.height = height;
                 wantTop = top; wantHeight = height;
@@ -206,6 +243,7 @@ final class Shield {
             view = null;
             ui.postDelayed(new Runnable() { @Override public void run() { drop(under); } }, 260);
         } else hide();
+        curtain = title.isEmpty(); faded = false;
         kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
         lp = params(WindowManager.LayoutParams.MATCH_PARENT, height, 0, top);
@@ -304,7 +342,8 @@ final class Shield {
         private String line;
         private final int slop;
         private boolean sideways;
-        boolean rowMoves, ghost;
+        boolean rowMoves, ghost, isFloor;
+        RectF hole;
         float ghostX, ghostY; long ghostUntil;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
@@ -342,7 +381,11 @@ final class Shield {
                 case MotionEvent.ACTION_UP:
                     long ms = Math.max(30, Math.min(900, e.getEventTime() - at));
                     if (many) break;
-                    if (!moved) pass(this, x, y, x, y, ms);
+                    if (!moved) {
+                        if (isFloor && host.floorTap(x, y)) break;
+                        if (this == strip) host.stripTap();
+                        pass(this, x, y, x, y, ms);
+                    }
                     else if (across && !rowMoves) pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)));
                     break;
                 default: break;
@@ -351,6 +394,15 @@ final class Shield {
         }
 
         @Override protected void onDraw(Canvas c) {
+            if (hole != null) {
+                android.graphics.Path q = new android.graphics.Path();
+                q.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+                q.addRect(0, 0, getWidth(), getHeight(), android.graphics.Path.Direction.CW);
+                float round = hole.height() / 2;
+                q.addRoundRect(hole, round, round, android.graphics.Path.Direction.CW);
+                p.setColor(INK);
+                c.drawPath(q, p);
+            }
             if (line.isEmpty() || System.currentTimeMillis() > until) return;
             float w = p.measureText(line) / 2 + 22 * dp, cx = getWidth() / 2f, cy = getHeight() * 0.42f;
             p.setColor(INK);

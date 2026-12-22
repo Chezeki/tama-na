@@ -66,12 +66,16 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private int checks; private long busy;
     private volatile long lastScroll, storiesGone = -100000;
     private volatile boolean scrollSeen, typing;
+    private volatile long quietUntil;
+    private volatile int[] homeLook;   // w, h, top, bottom, strip, floor top, floor bottom, has hole, hole l t r b
+    private boolean xPlayer;
     private final BroadcastReceiver wake = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { poke(200); }
     };
 
     @Override protected void onServiceConnected() {
         store = new Store(this);
+        homeLook = store.home();
         shield = new Shield(this, this);
         thread = new HandlerThread("scan"); thread.start();
         scanner = new Handler(thread.getLooper());
@@ -122,7 +126,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
         if (app != null && !shielded && (opened || !touchSeen) && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            if (app != null) { lastScroll = SystemClock.uptimeMillis(); if (place.equals("chat") || place.equals("profile")) scrollSeen = true; }
+            if (app != null) { lastScroll = SystemClock.uptimeMillis(); if (tapCouldOpenVideo(app)) scrollSeen = true; }
             pageTurned(e);
         }
         // A new screen gets a fast look. Constant small changes, like a playing video, get a slower one.
@@ -131,7 +135,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private long pace() {
         if (!touchSeen) return rest;
-        if (SystemClock.uptimeMillis() - lastTouch < AWAKE) return Math.min(rest, 400);
+        long since = SystemClock.uptimeMillis() - lastTouch;
+        if (since < 700) return Math.min(rest, 160);
+        if (since < AWAKE) return Math.min(rest, 400);
         if (place.equals("normal video")) return 2500;
         return place.equals("story") ? 1500 : 1000;
     }
@@ -141,9 +147,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         touchSeen = true;
         poke(GAP);
         String app = front;
-        if (shielded || app == null || Rules.players(app).length == 0) return;
-        hurry(BURST);
-        if (Rules.IG.equals(app) && scrollSeen && !typing && !shield.pre && (place.equals("chat") || place.equals("profile"))) {
+        if (shielded || app == null) return;
+        if (Rules.players(app).length > 0) hurry(BURST);
+        if (scrollSeen && !typing && !shield.pre && tapCouldOpenVideo(app)) {
             final long touch = lastTouch;
             ui.postDelayed(new Runnable() { @Override public void run() { maybePreLock(touch); } }, TAP);
         }
@@ -151,12 +157,17 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private static final long TAP = 200, PRE = 900;
 
+    private boolean tapCouldOpenVideo(String app) {
+        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile");
+        return Rules.X.equals(app) && (place.equals("bookmarks") || place.equals("profile") || place.equals("messages") || place.equals("single post on X"));
+    }
+
     /**
      * A touch that moved nothing was probably a tap, and in a chat that may be opening a reel. Lock first and ask later.
      * If it was something else, the lock is gone in under a second and nobody noticed.
      */
     private void maybePreLock(long touch) {
-        if (live == null || shielded || lastTouch != touch || lastScroll >= touch || !Rules.IG.equals(front) || size.y <= size.x) return;
+        if (live == null || shielded || lastTouch != touch || lastScroll >= touch || front == null || !tapCouldOpenVideo(front) || size.y <= size.x) return;
         shield.preLock(bar("status_bar_height"), size.y - bar("navigation_bar_height"));
         ui.postDelayed(new Runnable() { @Override public void run() { if (!shielded) shield.endPre(); } }, PRE);
     }
@@ -240,7 +251,20 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         if (ig && feedOpen(root, pkg)) {
             if (muted || shielded) return;
+            if (SystemClock.uptimeMillis() < quietUntil) return;
             hitAt = SystemClock.uptimeMillis();
+            final int[] h = homeLook;
+            if (h != null && h[0] == size.x && h[1] == size.y) {   // Seen this page before: cover it right away.
+                shieldTop = h[4]; shieldBottom = Math.max(h[3], h[6]);
+                shielded = true;
+                ui.post(new Runnable() { @Override public void run() {
+                    if (live == null || !shielded) return;
+                    showHome(h);
+                    shield.cancelTouch();
+                } });
+                poke(0);
+                return;
+            }
             shieldTop = bar("status_bar_height"); shieldBottom = size.y * 88 / 100;
             shielded = true;
             ui.post(new Runnable() { @Override public void run() {
@@ -252,6 +276,32 @@ public final class GuardService extends AccessibilityService implements Shield.H
             return;
         }
         muted = false;   // No player on screen, so the next one counts again.
+    }
+
+    private static final String HOME_LINE = "That's the end of the feed. Stories are up top.";
+
+    private void showHome(int[] h) {
+        String note = store.note().trim();
+        shield.strip(h[4], h[2], !rowStuck);
+        shield.floor(new int[]{h[5], h[6]}, h[7] == 1 ? new int[]{h[8], h[9], h[10], h[11]} : null);
+        shield.show(Rules.Kind.COVER, h[2], h[3], "Tama na.", note.isEmpty() ? HOME_LINE : note, "Go to messages", true);
+    }
+
+    /** They tapped a story or another button. Get out of the way now, and check a moment later. */
+    private void stepAside() {
+        quietUntil = SystemClock.uptimeMillis() + 650;
+        shield.fadeCover();
+        poke(150);
+    }
+
+    @Override public void stripTap() { if (place.equals("home feed")) stepAside(); }
+
+    @Override public boolean floorTap(float x, float y) {
+        int[] g = guard;
+        if (g != null && x >= g[0] && x <= g[2] && y >= g[1] && y <= g[3]) { guardTapped(); return true; }
+        int[] here = now.here;
+        if (here != null && (x < here[0] || x > here[1])) stepAside();
+        return false;
     }
 
     private static AccessibilityNodeInfo one(AccessibilityNodeInfo root, String pkg, String id) {
@@ -285,7 +335,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (t - lastGuardTap < 2500) return;
         lastGuardTap = t;
         store.count("feeds");
-        Toast.makeText(this, Rules.YT.equals(front) ? "No Shorts. Tama na." : "No Reels. Tama na.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Rules.YT.equals(front) ? "No Shorts. Tama na." : Rules.X.equals(front) ? "Messages, profile and bookmarks only." : "No Reels. Tama na.", Toast.LENGTH_SHORT).show();
     }
 
     /** Backstop: if a locked reel somehow moves on to the next one, go back. */
@@ -358,7 +408,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         s.canGoBack = ytSeen;
         s.noStories = SystemClock.uptimeMillis() - storiesGone < 4000;
         s.wallBlocked = store.on(Store.WALL); s.reelsBlocked = store.on(Rules.FB);
+        s.inPlayer = xPlayer;
         final Rules.Decision d = Rules.decide(s);
+        xPlayer = Rules.X.equals(s.app) && d.why.equals("single X video");
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
             // This scan began before the player appeared, so its answer is already old.
@@ -374,13 +426,19 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
                 || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("single post") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
         // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
-        if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); }
+        if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], s.h - bar("navigation_bar_height")); }
         now = d; place = d.why;
-        shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.bottom;
+        shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.floor != null ? d.floor[1] : d.bottom;
         setGuard(d.guard);
         if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(touchSeen ? 5000 : Math.max(IDLE, rest * 2)); return; }
 
         long t = SystemClock.uptimeMillis();
+        if (t < quietUntil && (d.why.equals("home feed") || d.toTop != null)) { shielded = true; poke(110); return; }
+        if (d.why.equals("home feed") && d.floor != null && d.stripTop > 0) {
+            int[] o = d.hole, h = {s.w, s.h, d.top, d.bottom, d.stripTop, d.floor[0], d.floor[1], o == null ? 0 : 1, o == null ? 0 : o[0], o == null ? 0 : o[1], o == null ? 0 : o[2], o == null ? 0 : o[3]};
+            if (!java.util.Arrays.equals(h, homeLook)) { homeLook = h; store.setHome(h); }
+        }
+        final int[] look = homeLook;
         String why = s.app + d.why;
         if (!why.equals(lastWhy)) { jumps = 0; rewinds = 0; firstPage = -1; whySince = t;
         }
@@ -396,6 +454,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         ui.post(new Runnable() {
             @Override public void run() {
                 if (live == null || now != d) return;
+                // Still loading: put the cover where it will end up, so it goes up once and stays.
+                if (leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
+                shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  !d.why.equals("Explore"));
             }
@@ -424,9 +485,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (d.kind == Rules.Kind.LOCK) return d.why.equals("Explore") ? "No scrolling here" : "Just this one";
         String note = store.note().trim();
         if (!note.isEmpty()) return note;
-        if (d.why.equals("home feed")) return "That's the end of the feed. Stories are up top.";
+        if (d.why.equals("home feed")) return HOME_LINE;
         if (d.why.equals("Facebook feed")) return "That's the end of the feed. Your other tabs still work.";
         if (Rules.WEB.equals(app)) return "Nice try. No feeds in the browser either.";
+        if (Rules.X.equals(app)) return "No timeline here. Your messages and bookmarks still work.";
         if (Rules.TT.equals(app)) return "No For You page today. Your inbox still works.";
         return "You didn't open this for the reels.";
     }
@@ -436,7 +498,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (!shielded) { lastWhy = ""; return; }
         shielded = false; lastWhy = "";
         hush(false);
-        ui.post(new Runnable() { @Override public void run() { if (!shielded && shield != null) { shield.hide(); shield.strip(0, 0, false); } } });
+        ui.post(new Runnable() { @Override public void run() { if (!shielded && shield != null) { shield.hide(); shield.strip(0, 0, false); shield.floor(null, null); } } });
     }
 
     @Override public void moveRow(final boolean forward) {

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * tested on a computer. When Instagram and friends change their layout, this is the file to fix.
  */
 public final class Rules {
-    public static final String IG = "instagram", TT = "tiktok", YT = "youtube", FB = "facebook", WEB = "browser";
+    public static final String IG = "instagram", TT = "tiktok", YT = "youtube", FB = "facebook", WEB = "browser", X = "x";
 
     public static String appFor(String pkg) {
         if (pkg == null) return null;
@@ -27,6 +27,7 @@ public final class Rules {
             case "app.revanced.android.youtube":
             case "app.morphe.android.youtube": return YT;
             case "com.facebook.katana": return FB;
+            case "com.twitter.android": return X;
             default: return addressBar(pkg) == null ? null : WEB;
         }
     }
@@ -52,6 +53,7 @@ public final class Rules {
         if (host.equals("tiktok.com")) return TT;
         if (host.equals("youtube.com")) return YT;
         if (host.equals("facebook.com")) return FB;
+        if (host.equals("x.com") || host.equals("twitter.com")) return X;
         return null;
     }
 
@@ -59,7 +61,7 @@ public final class Rules {
         String u = url == null ? "" : url.trim().replaceFirst("^https?://", "").replaceFirst("[?#].*$", "");
         if (u.indexOf(' ') >= 0) return new String[]{"", ""};
         int cut = u.indexOf('/');
-        String host = (cut < 0 ? u : u.substring(0, cut)).toLowerCase(Locale.ROOT).replaceFirst("^(www|m|web|mbasic)\\.", "");
+        String host = (cut < 0 ? u : u.substring(0, cut)).toLowerCase(Locale.ROOT).replaceFirst("^(www|m|web|mbasic|mobile)\\.", "");
         String path = cut < 0 ? "" : u.substring(cut).replaceFirst("/+$", "");
         return new String[]{host, path};
     }
@@ -102,6 +104,8 @@ public final class Rules {
         public boolean canGoBack;
         /** Instagram only: we already tried to bring the stories row back and it did not come. */
         public boolean noStories;
+        /** X only: a video was open a moment ago. Its buttons fade away, but it is still a video. */
+        public boolean inPlayer;
         /** Facebook has two switches: the wall and the reels. */
         public boolean wallBlocked = true, reelsBlocked = true;
         public int barBottom;
@@ -130,6 +134,12 @@ public final class Rules {
         public int stripTop;
         /** Pressing this tab again sends the page back to its top, where the stories are. */
         public Node toTop;
+        /** The band behind the bottom buttons: top, bottom. Buttons work there, swipes don't. */
+        public int[] floor;
+        /** Floating button bar inside that band, which must stay visible. Null when it spans the whole width. */
+        public int[] hole;
+        /** The button for the page we are on: left, right. */
+        public int[] here;
         /** The row of stories, so a sideways swipe can move it. */
         public Node row;
         /** The Reels or Shorts button, blocked so the feed never opens: left, top, right, bottom. */
@@ -148,6 +158,7 @@ public final class Rules {
         else if (YT.equals(s.app)) d = r.youtube();
         else if (FB.equals(s.app)) d = r.facebook();
         else if (WEB.equals(s.app)) d = r.browser();
+        else if (X.equals(s.app)) d = r.x();
         else d = allow("other app");
         int[] guard = r.guard();
         if (d.kind != Kind.ALLOW) {
@@ -167,6 +178,7 @@ public final class Rules {
     }
 
     private int[] guard() {
+        if (X.equals(s.app)) return xGuard();
         Node n = null;
         if (IG.equals(s.app)) n = id("clips_tab");
         else if (YT.equals(s.app)) n = bottomTab("Shorts");
@@ -199,7 +211,7 @@ public final class Rules {
                 return lock("reel from a friend", 0, navTop);
             if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
             int tray = trayBottom();
-            if (selected("feed_tab") && tray > 0) return hold(cover("home feed", tray, navTop, inbox), topBar());
+            if (selected("feed_tab") && tray > 0) return floor(hold(cover("home feed", tray, navTop, inbox), topBar()), navTop);
             return lock("single reel", 0, navTop);
         }
         if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
@@ -236,7 +248,7 @@ public final class Rules {
         if (feedChrome || selected("feed_tab") && id("action_bar_button_back") == null) {
             // Stories on top, nothing below them, and the page can't be dragged.
             int tray = trayBottom();
-            if (tray > 0) return hold(cover("home feed", tray, navTop, inbox), topBar());
+            if (tray > 0) return floor(hold(cover("home feed", tray, navTop, inbox), topBar()), navTop);
             // Scrolled past them, or still loading: go to the top. If they never show up, messages it is.
             if (s.noStories && inbox != null) return leave("home without stories", 0, navTop, inbox, inbox);
             Decision d = cover("looking for stories", 0, navTop, inbox);
@@ -346,6 +358,109 @@ public final class Rules {
         return false;
     }
 
+    // ---------------------------------------------------------------- X
+
+    private static final String[] X_FEEDS = {"home", "explore", "search", "search and explore", "grok", "notifications", "communities", "videos", "video", "jobs", "spaces", "premium"};
+    private static final String[] X_CHATS = {"messages", "direct messages", "message", "chat", "chats", "inbox"};
+
+    /**
+     * X was rebuilt without names on its parts, so this goes by what a person sees:
+     * which button is lit, what the title says, and whether a video fills the screen.
+     * Allowed: messages, profiles, bookmarks, and single posts opened from those.
+     */
+    private Decision x() {
+        Node chats = xTab(X_CHATS), lit = null;
+        int navTop = s.h;
+        boolean bar = chats != null;
+        if (chats != null) navTop = chats.t;
+        for (String f : X_FEEDS) {
+            Node n = xTab(f);
+            if (n == null) continue;
+            bar = true; navTop = Math.min(navTop, n.t);
+            if (isSelected(n)) lit = n;
+        }
+        // Pages opened from the side menu keep a feed button lit, so titles come first.
+        if (title("bookmarks", "history", "all bookmarks")) return allow("bookmarks");
+        if (title("settings", "settings and privacy", "lists", "drafts", "edit profile")) return allow("other page");
+        if (says("edit profile", "set up profile") || says("following") && says("followers")) return allow("profile");
+        if (s.keyboardTop < s.h) return allow("typing");
+        boolean post = title("post", "tweet", "article", "thread");
+        if (!post && !bar && xPlayer()) return lock("single X video", 0, s.h);
+        if (post) return allow("single post on X");
+        // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
+        if (says("bookmarks") && says("profile")) return allow("side menu");
+        if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
+        if (chats != null && isSelected(chats)) return allow("messages");
+        if (!bar && s.inPlayer) return lock("single X video", 0, s.h);
+        return allow("nothing to block");
+    }
+
+    private Node xTab(String... labels) {
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.t < s.h * 0.82 || n.w() > s.w * 0.4 || n.w() == 0) continue;
+            for (String l : labels)
+                if (label(n.desc, l) || label(n.text, l)) {
+                    Node c = n;
+                    while (!c.clickable && c.parent != null && c.parent.w() < s.w * 0.4) c = c.parent;
+                    return c;
+                }
+        }
+        return null;
+    }
+
+    /** "Home", "Home tab", "Home, 3 new" and "Home. New items" all mean Home. "Homepage" does not. */
+    private static boolean label(String v, String want) {
+        String x = v.trim().toLowerCase(Locale.ROOT);
+        if (!x.startsWith(want)) return false;
+        String rest = x.substring(want.length());
+        return rest.isEmpty() || rest.startsWith(",") || rest.startsWith(".") || rest.startsWith(" tab");
+    }
+
+    /** A page title: these exact words, near the top. */
+    private boolean title(String... words) {
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.b > s.h * 0.16 || n.h() > s.h * 0.08) continue;
+            for (String w : words) if (n.text.trim().equalsIgnoreCase(w) || n.desc.trim().equalsIgnoreCase(w)) return true;
+        }
+        return false;
+    }
+
+    /** These words on a button or label anywhere, on their own or after a number ("120 Following"). */
+    private boolean says(String... words) {
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.h() > s.h * 0.12) continue;
+            String v = (n.text.isEmpty() ? n.desc : n.text).trim().toLowerCase(Locale.ROOT);
+            if (v.length() > 40) continue;
+            for (String w : words) if (v.equals(w) || v.matches("[\\d.,kmb ]+ " + w)) return true;
+        }
+        return false;
+    }
+
+    private boolean xPlayer() {
+        if (s.activity.contains("Immersive") || s.activity.contains("MediaPlayer")) return true;
+        for (Node n : s.nodes) {
+            if (!onScreen(n)) continue;
+            boolean video = n.cls.endsWith("SurfaceView") || n.cls.endsWith("TextureView") || n.cls.endsWith("PlayerView");
+            if (video && n.w() > s.w * 0.9 && n.h() > s.h * 0.68) return true;
+            if (n.cls.endsWith("SeekBar") && n.w() > s.w * 0.5 && n.t > s.h * 0.6) return true;
+        }
+        return false;
+    }
+
+    private int[] xGuard() {
+        Node chats = xTab(X_CHATS);
+        if (chats == null) return null;
+        int[] g = null;
+        for (String f : X_FEEDS) {
+            Node n = xTab(f);
+            if (n == null) continue;
+            if (g == null) g = new int[]{n.l, n.t, n.r, n.b};
+            else { g[0] = Math.min(g[0], n.l); g[1] = Math.min(g[1], n.t); g[2] = Math.max(g[2], n.r); g[3] = Math.max(g[3], n.b); }
+        }
+        boolean clear = g != null && (chats.l >= g[2] - 4 || chats.r <= g[0] + 4);
+        return clear && s.keyboardTop >= s.h ? g : null;
+    }
+
     // ---------------------------------------------------------------- phone browsers
 
     private Decision browser() {
@@ -361,6 +476,8 @@ public final class Rules {
         } else if (site.equals(TT)) {
             feed = p.matches("(/[a-z]{2}(-[A-Za-z]{2})?)?/(foryou|following|friends|explore|live|shortdrama)") || p.matches("/[a-z]{2}(-[A-Za-z]{2})?");
             single = p.matches("/@[^/]+/(video|photo)/.+");
+        } else if (site.equals(X)) {
+            feed = p.matches("/(home|explore|notifications|i/grok)(/.*)?");
         } else {
             boolean reels = p.matches("/(reel|reels)");
             feed = reels ? s.reelsBlocked : p.equals("/home.php") && s.wallBlocked;
@@ -381,7 +498,7 @@ public final class Rules {
         for (Node n : s.nodes) {
             if (n.t < s.barBottom && s.barBottom < s.h / 2) continue;
             String v = (n.desc.isEmpty() ? n.text : n.desc).trim().toLowerCase(Locale.ROOT);
-            if (v.equals("reels") || v.equals("for you") || v.equals("explore") || v.startsWith("story by") || v.startsWith("what's on your mind") || v.startsWith("reels,"))
+            if (v.equals("reels") || v.equals("for you") || v.equals("what's happening") || v.equals("explore") || v.startsWith("story by") || v.startsWith("what's on your mind") || v.startsWith("reels,"))
                 return true;
         }
         return false;
@@ -489,6 +606,22 @@ public final class Rules {
         for (Node n : s.nodes)
             if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.07) return n.b;
         return 0;
+    }
+
+    /** Close the gap around the bottom buttons, where the feed still shows and still moves. */
+    private Decision floor(Decision d, int navTop) {
+        if (navTop >= s.h || s.keyboardTop < s.h) return d;
+        d.floor = new int[]{navTop, s.h};
+        int l = s.w, t = s.h, r = 0, b = 0;
+        for (String name : new String[]{"feed_tab", "clips_tab", "direct_tab", "search_tab", "profile_tab"}) {
+            Node n = id(name);
+            if (n == null) continue;
+            l = Math.min(l, n.l); t = Math.min(t, n.t); r = Math.max(r, n.r); b = Math.max(b, n.b);
+        }
+        if (r > l && (l > s.w * 0.02 || r < s.w * 0.98)) d.hole = new int[]{l, t, r, b};
+        Node home = id("feed_tab");
+        if (home != null) d.here = new int[]{home.l, home.r};
+        return d;
     }
 
     private int topBar() {

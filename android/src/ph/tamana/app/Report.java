@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 final class Report {
     private static final Pattern TAB = Pattern.compile("tab \\d+ of \\d+", Pattern.CASE_INSENSITIVE);
     private static final String[] SAFE = {"home", "reels", "video", "watch", "shorts", "story", "stories", "inbox", "messages",
-            "profile", "explore", "search", "friends", "following", "for you", "like", "comment", "share", "shop", "menu", "selected"};
+            "profile", "explore", "search", "friends", "following", "for you", "like", "comment", "share", "shop", "menu", "selected",
+            "bookmarks", "history", "notifications", "grok", "communities", "post", "pause", "play", "mute", "unmute", "edit profile", "followers", "settings", "chat", "back"};
 
     static String safe(String v) {
         if (v.isEmpty()) return "";
@@ -25,7 +26,7 @@ final class Report {
     static String write(Context c, Rules.Screen s, Rules.Decision d) {
         StringBuilder o = new StringBuilder("TAMA NA SCREEN REPORT\n");
         String version = "?";
-        for (String p : new String[]{"com.instagram.android", "com.google.android.youtube", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically", "com.facebook.katana"})
+        for (String p : new String[]{"com.instagram.android", "com.google.android.youtube", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically", "com.facebook.katana", "com.twitter.android"})
             if (s.app.equals(Rules.appFor(p))) try { version = c.getPackageManager().getPackageInfo(p, 0).versionName; } catch (Exception ignored) { }
         o.append("app ").append(s.app).append(' ').append(version).append("\nphone ").append(Build.MODEL).append(" android ").append(Build.VERSION.SDK_INT)
                 .append("\nscreen ").append(s.w).append('x').append(s.h).append("\nactivity ").append(s.activity)
