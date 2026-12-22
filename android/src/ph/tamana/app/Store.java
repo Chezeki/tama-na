@@ -33,6 +33,21 @@ final class Store {
     String note() { return p.getString("note", ""); }
     void setNote(String v) { p.edit().putString("note", v == null ? "" : v.length() > 140 ? v.substring(0, 140) : v).apply(); }
 
+    /** Where the cover went on Instagram's Home last time, so it can go up before the page is even read. */
+    int[] home() {
+        String v = p.getString("home_look", "");
+        if (v.isEmpty()) return null;
+        String[] x = v.split(",");
+        int[] out = new int[x.length];
+        try { for (int i = 0; i < x.length; i++) out[i] = Integer.parseInt(x[i]); } catch (NumberFormatException e) { return null; }
+        return out.length == 12 ? out : null;
+    }
+    void setHome(int[] v) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < v.length; i++) b.append(i == 0 ? "" : ",").append(v[i]);
+        p.edit().putString("home_look", b.toString()).apply();
+    }
+
     String report() { return p.getString("report", ""); }
     void setReport(String v) { p.edit().putString("report", v).apply(); }
 

@@ -2,7 +2,7 @@
 
 # Tama Na
 
-"Tama na" is Filipino for "that's enough." It stops the endless feeds on Instagram, TikTok, YouTube Shorts and Facebook, and leaves your messages, stories and normal long videos alone. Free, no ads, no account.
+"Tama na" is Filipino for "that's enough." It stops the endless feeds on Instagram, TikTok, YouTube Shorts, Facebook and X (X on Android only for now), and leaves your messages, stories and normal long videos alone. Free, no ads, no account.
 
 **It's early.** The rules pass their tests on simulated screens, and testing on real phones has only just started.
 
@@ -13,7 +13,7 @@
 
 ## What it can see
 
-Android will warn you that Tama Na can read your screen. That is true: it is how it recognises a feed. It has no internet permission, so it cannot send anything anywhere. In phone browsers it reads the web address, only to see if it is one of the four sites. Everything it does is in this repository.
+Android will warn you that Tama Na can read your screen. That is true: it is how it recognises a feed. It has no internet permission, so it cannot send anything anywhere. In phone browsers it reads the web address, only to see if it is one of the five sites. Everything it does is in this repository.
 
 Play Protect may block the install, because scam apps ask for the same access. Please don't leave Play Protect switched off for this app.
 

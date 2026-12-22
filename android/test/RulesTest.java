@@ -19,6 +19,8 @@ public class RulesTest {
         return row; }
     static void tt(String sel) { int i = 0;
         for (String t : new String[]{"Home", "Friends", "Create", "Inbox", "Profile"}) { Node x = desc(t, i * 288, 2830, i * 288 + 288, 2990); x.selected = t.equals(sel); i++; } }
+    static void xTabs(String sel) { screen("x"); int i = 0;
+        for (String t : new String[]{"Home", "Explore", "Grok", "Notifications", "Messages"}) { Node x = desc(t, i * 288, 2800, i * 288 + 288, 2990); x.selected = t.equals(sel); i++; } }
     static void fb(int sel) { String[] t = {"Home", "Reels", "Friends", "Marketplace", "Notifications", "Menu"};
         for (int i = 0; i < 6; i++) { Node x = desc(t[i] + ", tab " + (i + 1) + " of 6", i * 240, 300, i * 240 + 240, 450); x.selected = i == sel; } }
     static Decision is(String name, Kind k, String why) {
@@ -71,6 +73,21 @@ public class RulesTest {
         screen("facebook"); s.wallBlocked = false; fb(1); is("FB Reels tab, wall allowed", Kind.COVER, "Facebook Reels");
         screen("facebook"); s.reelsBlocked = false; fb(1); d = is("FB Reels allowed, wall blocked", Kind.ALLOW, null); screen("facebook"); s.reelsBlocked = false; fb(0); d = is("FB wall blocked, Reels allowed", Kind.COVER, "Facebook feed"); check("Reels button free", d.guard == null);
         screen("browser"); s.wallBlocked = false; s.url = "facebook.com/home.php"; is("web: wall allowed", Kind.ALLOW, null); s.url = "facebook.com/reel/"; is("web: reels still blocked", Kind.COVER, null);
+        screen("instagram"); int k = 0; for (String t : new String[]{"feed_tab", "clips_tab", "direct_tab", "search_tab", "profile_tab"}) { Node x = add(t, 60 + k * 264, 2790, 60 + k * 264 + 264, 2950); x.selected = k == 0; k++; } add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); d = is("IG floating buttons", Kind.COVER, "home feed"); check("band under the cover, bar kept visible", d.floor[0] == 2790 && d.floor[1] == 3120 && d.hole[0] == 60 && d.hole[2] == 1380 && d.here[1] == 324);
+        xTabs("Home"); d = is("X timeline", Kind.COVER, "X feed"); check("goes to X messages, buttons blocked", d.jump.desc.equals("Messages") && Rules.decide(s).guard[2] == 1152);
+        xTabs("Notifications"); is("X notifications", Kind.COVER, "X feed");
+        xTabs("Messages"); is("X messages", Kind.ALLOW, "messages");
+        xTabs("Home"); desc("", 200, 130, 600, 230).text = "Bookmarks"; is("X bookmarks with Home still lit", Kind.ALLOW, "bookmarks");
+        xTabs("Home"); desc("", 900, 700, 1300, 800).text = "Edit profile"; is("X my profile", Kind.ALLOW, "profile");
+        xTabs("Home"); desc("", 40, 900, 400, 960).text = "312 Following"; desc("", 420, 900, 800, 960).text = "1.2K Followers"; is("X a friend's profile", Kind.ALLOW, "profile");
+        xTabs("Home"); desc("", 100, 900, 700, 1000).text = "Profile"; desc("", 100, 1200, 700, 1300).text = "Bookmarks"; is("X side menu", Kind.ALLOW, "side menu");
+        screen("x"); Node vid = add("", 0, 0, 1440, 3000); vid.cls = "android.view.TextureView"; is("X video from bookmarks", Kind.LOCK, "single X video");
+        screen("x"); vid = add("", 100, 2700, 1340, 2760); vid.cls = "android.widget.SeekBar"; is("X wide video with a seek bar", Kind.LOCK, "single X video");
+        screen("x"); add("", 0, 900, 1440, 1700).cls = "android.view.TextureView"; s.inPlayer = true; is("X wide video, controls faded", Kind.LOCK, "single X video");
+        s.inPlayer = false; is("X list with a small video", Kind.ALLOW, null);
+        screen("x"); desc("", 200, 130, 500, 230).text = "Post"; vid = add("", 0, 300, 1440, 2600); vid.cls = "android.view.TextureView"; s.inPlayer = true; is("X single post", Kind.ALLOW, "single post on X");
+        screen("x"); desc("Homepage design tips", 0, 2700, 500, 2800); is("X words that look like a button", Kind.ALLOW, null);
+        for (String[] w : new String[][]{{"x.com/home", "COVER"}, {"x.com/i/bookmarks", "ALLOW"}, {"x.com/messages", "ALLOW"}, {"twitter.com/explore", "COVER"}, {"x.com/ana/status/1", "ALLOW"}, {"netflix.com/home", "ALLOW"}}) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
         screen("instagram"); igTabs("clips_tab"); check("no stop once Reels is open", Rules.decide(s).guard == null);
         screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); check("no stop inside a chat", Rules.decide(s).guard == null);
         screen("youtube"); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); check("Shorts button blocked", Rules.decide(s).guard != null && Rules.decide(s).kind == Kind.ALLOW);

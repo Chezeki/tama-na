@@ -1,5 +1,12 @@
 # Changes
 
+## 1.8
+
+- X: opens on your messages. Profiles and bookmarks stay, the timeline, Explore and notifications don't. A video from your bookmarks plays on its own
+- Instagram: the gap around the bottom buttons is covered and no longer scrolls
+- Instagram: the cover goes up as Home opens, and steps aside the moment you tap a story or another button
+- The PC version works the same as 1.5
+
 ## 1.7
 
 - Instagram's Home is back: your stories on top, no feed under them, and the page can't be dragged

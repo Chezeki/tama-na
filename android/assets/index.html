@@ -95,6 +95,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
       <dt>TikTok</dt><dd>For You and Friends go to your inbox.</dd>
       <dt>YouTube</dt><dd>Only Shorts are blocked. Normal videos are never limited.</dd>
       <dt>Facebook</dt><dd>Reels are blocked, on your wall too. The wall has its own switch, for when you still need announcements.</dd>
+      <dt>X</dt><dd>Opens on your messages. Profiles and bookmarks stay, from the side menu. A video you open plays on its own, with no swiping to the next one.</dd>
       <dt>Phone browsers</dt><dd>The same feeds, opened as websites.</dd>
     </dl>
 
@@ -103,7 +104,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
 
     <h2>What it can see</h2>
     <p class="soft">Android warns that Tama Na can read your screen, and that's true. It's how it tells a chat from a feed. It looks, decides and forgets.</p>
-    <p class="soft">It has no internet access, so it can't send anything anywhere. It knows when you touch the screen, but not where. In a browser it reads the web address, only to spot these four sites. In other apps it only sees the app's name.</p>
+    <p class="soft">It has no internet access, so it can't send anything anywhere. It knows when you touch the screen, but not where. In a browser it reads the web address, only to spot these five sites. In other apps it only sees the app's name.</p>
 
     <h2>Battery</h2>
     <p class="soft">It works hardest for about a second after you touch the screen in one of these apps. In other apps it mostly sleeps, and it stops when the screen is off.</p>
@@ -145,8 +146,8 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
 
 <script>
 var APPS=[["instagram","Instagram","Stories stay, the feed doesn't"],["tiktok","TikTok","Opens on your inbox"],["youtube","YouTube Shorts","Long videos stay"],
-["facebook","Facebook Reels","On your wall too"],["facebook_feed","Facebook wall","The feed on Home"],["browser","Phone browsers","The same feeds as websites"]];
-if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
+["facebook","Facebook Reels","On your wall too"],["facebook_feed","Facebook wall","The feed on Home"],["x","X","Messages, profile and bookmarks only"],["browser","Phone browsers","The same feeds as websites"]];
+if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,x:true,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
 window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}

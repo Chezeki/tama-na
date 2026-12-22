@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface public String state() throws Exception {
             JSONObject apps = new JSONObject(), left = new JSONObject();
-            for (String a : new String[]{Rules.IG, Rules.TT, Rules.YT, Rules.FB, Store.WALL, Rules.WEB}) { apps.put(a, store.on(a)); left.put(a, store.left(a)); }
+            for (String a : new String[]{Rules.IG, Rules.TT, Rules.YT, Rules.FB, Store.WALL, Rules.X, Rules.WEB}) { apps.put(a, store.on(a)); left.put(a, store.left(a)); }
             return new JSONObject().put("enabled", enabled()).put("running", GuardService.live != null).put("apps", apps).put("left", left).put("checks", store.checks()).put("busy", store.busyMs())
                     .put("note", store.note()).put("week", store.week()).put("report", store.report().length() > 0).put("error", store.error().length() > 0)
                     .put("android", Build.VERSION.SDK_INT).put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER)).toString();
