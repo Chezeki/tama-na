@@ -1,5 +1,12 @@
 # Changes
 
+## 1.9
+
+- App check: when Instagram, TikTok, YouTube, Facebook or X updates, Tama Na checks that it still understands it, and tells you when it needs a fix
+- If you scroll for a while on a screen it doesn't know, it asks whether that should be blocked
+- Both save the report for you, so all you do is share it
+- The PC version works the same as 1.5
+
 ## 1.8
 
 - X: opens on your messages. Profiles and bookmarks stay, the timeline, Explore and notifications don't. A video from your bookmarks plays on its own

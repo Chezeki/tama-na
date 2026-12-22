@@ -75,7 +75,7 @@ final class Shield {
     void clearAll() {
         View old = view; view = null; kind = Rules.Kind.ALLOW; look = "";
         if (old != null) drop(old);
-        guard(null); strip(0, 0, false); floor(null, null); watch(false);
+        guard(null); strip(0, 0, false); floor(null, null); watch(false); closeCard();
     }
 
     private void drop(View v) { try { wm.removeView(v); } catch (RuntimeException ignored) { } }
@@ -110,6 +110,35 @@ final class Shield {
             if (p[1] != band[0] && Math.abs(band[0] - p[1]) < 400) { v.own.y += band[0] - p[1]; try { wm.updateViewLayout(v, v.own); } catch (RuntimeException ignored) { } }
         } });
     }
+
+    private View card;
+
+    /** A short question near the bottom of the screen. Goes away by itself. */
+    void card(String title, String line, String yes, final Runnable onYes) {
+        closeCard();
+        LinearLayout box = new LinearLayout(svc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(22), px(20), px(22), px(14));
+        GradientDrawable g = new GradientDrawable(); g.setColor(INK); g.setCornerRadius(px(20)); g.setStroke(px(2), MANGO);
+        box.setBackground(g);
+        TextView t = words(title, 19, MANGO, true); t.setGravity(Gravity.LEFT); box.addView(t);
+        TextView l = words(line, 15, CREAM, false); l.setGravity(Gravity.LEFT); l.setPadding(0, px(6), 0, px(14)); box.addView(l);
+        LinearLayout row = new LinearLayout(svc);
+        TextView y = words(yes, 15, INK, true);
+        GradientDrawable b = new GradientDrawable(); b.setColor(MANGO); b.setCornerRadius(px(12));
+        y.setBackground(b); y.setPadding(px(18), px(12), px(18), px(12));
+        y.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { closeCard(); onYes.run(); } });
+        TextView n = words("Not now", 15, CREAM, false); n.setPadding(px(20), px(12), px(20), px(12));
+        n.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { closeCard(); } });
+        row.addView(y); row.addView(n); box.addView(row);
+        WindowManager.LayoutParams p = params(svc.getResources().getDisplayMetrics().widthPixels - px(32), WindowManager.LayoutParams.WRAP_CONTENT, 0, px(110));
+        p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        try { wm.addView(box, p); card = box; } catch (RuntimeException e) { return; }
+        final View me = box;
+        ui.postDelayed(new Runnable() { @Override public void run() { if (card == me) closeCard(); } }, 25000);
+    }
+
+    void closeCard() { if (card != null) { drop(card); card = null; } }
 
     private View watcher;
 

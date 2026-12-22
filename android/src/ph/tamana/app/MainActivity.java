@@ -27,7 +27,29 @@ public final class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new Bridge(), "App");
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/index.html" + ("check".equals(getIntent().getStringExtra("page")) ? "#check" : ""));
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if ("check".equals(i.getStringExtra("page"))) web.evaluateJavascript("location.hash='check'", null);
+    }
+
+    /** Version, health and whether it is installed, for each app. */
+    private JSONObject health() throws Exception {
+        JSONObject out = new JSONObject();
+        String[][] apps = {{Rules.IG, "com.instagram.android"}, {Rules.TT, "com.ss.android.ugc.trill", "com.zhiliaoapp.musically"},
+                {Rules.YT, "com.google.android.youtube"}, {Rules.FB, "com.facebook.katana"}, {Rules.X, "com.twitter.android"}};
+        for (String[] a : apps)
+            for (int i = 1; i < a.length; i++) {
+                String v;
+                try { v = getPackageManager().getPackageInfo(a[i], 0).versionName; } catch (Exception e) { continue; }
+                String h = store.health(a[0]);
+                if (!String.valueOf(v).equals(store.version(a[0]))) h = store.version(a[0]).isEmpty() ? "" : "new";
+                out.put(a[0], new JSONObject().put("version", v).put("state", h));
+                break;
+            }
+        return out;
     }
 
     @Override protected void onResume() { super.onResume(); web.evaluateJavascript("window.refresh&&refresh()", null); }
@@ -48,7 +70,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String state() throws Exception {
             JSONObject apps = new JSONObject(), left = new JSONObject();
             for (String a : new String[]{Rules.IG, Rules.TT, Rules.YT, Rules.FB, Store.WALL, Rules.X, Rules.WEB}) { apps.put(a, store.on(a)); left.put(a, store.left(a)); }
-            return new JSONObject().put("enabled", enabled()).put("running", GuardService.live != null).put("apps", apps).put("left", left).put("checks", store.checks()).put("busy", store.busyMs())
+            return new JSONObject().put("enabled", enabled()).put("running", GuardService.live != null).put("apps", apps).put("left", left).put("health", health()).put("checks", store.checks()).put("busy", store.busyMs())
                     .put("note", store.note()).put("week", store.week()).put("report", store.report().length() > 0).put("error", store.error().length() > 0)
                     .put("android", Build.VERSION.SDK_INT).put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER)).toString();
         }

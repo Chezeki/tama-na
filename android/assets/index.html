@@ -33,6 +33,10 @@ small.wait{color:var(--red);font-weight:600}
 .go small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .go svg{width:9px;height:16px;flex:none;stroke:var(--soft);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .links{margin-top:20px}
+.ck{display:flex;align-items:center;gap:16px;min-height:72px;border-bottom:1px solid var(--line)}
+.ck>span{flex:1}
+.ck b{font-weight:600}
+.ck b.bad{color:var(--red)}
 .back{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0 14px;font-weight:600}
 .back svg{width:9px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .btn{display:inline-block;background:var(--on);color:var(--page);border-radius:12px;padding:12px 20px;min-height:48px;font-weight:700;margin-top:14px}
@@ -76,6 +80,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
     <div class="links">
       <a class="go" href="#how"><span class="name">How it works</span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
       <a class="go" href="#note"><span><span class="name">Note to yourself</span><small id="noteNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
+      <a class="go" href="#check"><span><span class="name">App check</span><small id="checkNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
       <a class="go" href="#help"><span class="name">Fix a problem</span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
     </div>
   </main>
@@ -109,6 +114,20 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
     <h2>Battery</h2>
     <p class="soft">It works hardest for about a second after you touch the screen in one of these apps. In other apps it mostly sleeps, and it stops when the screen is off.</p>
     <p class="soft" id="work"></p>
+  </main>
+</div>
+
+<div id="check" hidden>
+  <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1>App check</h1></div></div>
+  <main class="in">
+    <p style="padding-top:20px">When one of these apps updates, Tama Na checks that it still understands it.</p>
+    <div id="list"></div>
+    <div id="fix" hidden>
+      <h2>Get it fixed</h2>
+      <p class="soft">The details are saved. Share them with whoever sent you Tama Na, and a new version can be made. If you don't have a report yet, capture one in Fix a problem.</p>
+      <button class="btn" id="send" onclick="App.shareReport()">Share the report</button>
+    </div>
+    <p class="soft" style="margin-top:20px">It can miss small changes. If a feed gets through while everything says Working, use Fix a problem.</p>
   </main>
 </div>
 
@@ -147,7 +166,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
 <script>
 var APPS=[["instagram","Instagram","Stories stay, the feed doesn't"],["tiktok","TikTok","Opens on your inbox"],["youtube","YouTube Shorts","Long videos stay"],
 ["facebook","Facebook Reels","On your wall too"],["facebook_feed","Facebook wall","The feed on Home"],["x","X","Messages, profile and bookmarks only"],["browser","Phone browsers","The same feeds as websites"]];
-if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,x:true,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
+if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,x:true,browser:true},health:{instagram:{version:"412.0.0.35",state:/bad/.test(location.search)?"bad":"ok"},tiktok:{version:"43.1.2",state:"ok"},youtube:{version:"21.50.4",state:"new"},facebook:{version:"540.0.0.44",state:"ok"},x:{version:"12.9.0",state:"ok"}},checks:1240,busy:38000,left:{},note:"",report:/bad/.test(location.search),
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
 window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}
@@ -157,8 +176,8 @@ $("apps").addEventListener("change",function(e){var a=e.target.dataset.a,s=JSON.
 $("text").addEventListener("input",function(){App.setNote(this.value)});
 $("cap").onclick=function(){$("say").textContent=App.startReport()?"Now open the screen that got through and tap the yellow button.":"Turn Tama Na on in accessibility settings first."};
 $("share").onclick=function(){App.shareReport()};
-function page(){var p=location.hash.slice(1);if(!/^(how|note|help)$/.test(p))p="home";
-["home","how","note","help"].forEach(function(x){$(x).hidden=x!==p});scrollTo(0,0);refresh()}
+function page(){var p=location.hash.slice(1);if(!/^(how|check|note|help)$/.test(p))p="home";
+["home","how","check","note","help"].forEach(function(x){$(x).hidden=x!==p});scrollTo(0,0);refresh()}
 document.querySelectorAll(".back").forEach(function(b){b.onclick=function(){history.length>1?history.back():location.hash=""}});
 var timer;
 function refresh(){clearTimeout(timer);if(document.hidden)return;
@@ -170,6 +189,13 @@ $("where").textContent=s.samsung?"under Installed apps":"in the list";
 $("head").textContent=!s.enabled?"Three steps and you're set.":!on?"Everything is switched off.":t.feeds+t.swipes===0?"Nothing to stop yet today.":"Stopped "+many(t.feeds,"feed","feeds")+" and "+many(t.swipes,"swipe","swipes")+" today.";
 $("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":on?"On guard in "+many(on,"app","apps"):"Switch one on below.";
 $("work").textContent=s.checks?"So far today: "+many(s.checks,"check","checks")+", "+(s.busy<60000?many(Math.max(1,Math.round(s.busy/1000)),"second","seconds"):many(Math.round(s.busy/60000),"minute","minutes"))+" of work in all.":"No checks yet today.";
+var H=s.health||{},NM={instagram:"Instagram",tiktok:"TikTok",youtube:"YouTube",facebook:"Facebook",x:"X"},bad=[],fresh=0;
+$("list").innerHTML="";Object.keys(NM).forEach(function(k){var h=H[k];if(!h)return;var st=h.state==="ok"?"Working":h.state==="bad"?"Needs a fix":h.state==="new"?"Updated, open it to check":"Open it once to check";
+if(h.state==="bad")bad.push(NM[k]);else if(h.state!=="ok")fresh++;
+var d=document.createElement("div"),a=document.createElement("span"),n=document.createElement("span"),m=document.createElement("small"),b=document.createElement("b");
+d.className="ck";n.className="name";n.textContent=NM[k];m.textContent="Version "+h.version;b.textContent=st;b.className=h.state==="bad"?"bad":"";a.append(n,m);d.append(a,b);$("list").append(d)});
+$("checkNow").textContent=bad.length?bad.join(" and ")+(bad.length>1?" need a fix":" needs a fix"):fresh?many(fresh,"app","apps")+" to check":"Everything is working";
+$("checkNow").className=bad.length?"wait":"";$("fix").hidden=!bad.length;$("send").hidden=!s.report;
 $("noteNow").textContent=s.note;$("noteNow").hidden=!s.note;
 if(document.activeElement!==$("text"))$("text").value=s.note;
 $("share").hidden=!(s.report||s.error);if(s.error&&!$("say").textContent)$("say").textContent="Tama Na hit an error. Tap Share the report to pass it on.";
