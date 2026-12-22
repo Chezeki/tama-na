@@ -1,0 +1,46 @@
+name: Build and release
+
+# Every push to main is tested. If the version number is new, a release goes out and phones get told.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends aapt apksigner dalvik-exchange zipalign libandroid-23-java android-sdk-platform-23 android-framework-res
+      - name: Test and build
+        run: android/build.sh
+      - name: Sign and release
+        if: github.event_name != 'pull_request'
+        env:
+          KEY_BASE64: ${{ secrets.SIGNING_KEY }}
+          KEY_PASS: ${{ secrets.SIGNING_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -o 'versionName="[^"]*"' android/AndroidManifest.xml | cut -d'"' -f2)
+          if [ -z "$KEY_BASE64" ] || [ -z "$KEY_PASS" ]; then
+            echo "::warning::Add the SIGNING_KEY and SIGNING_PASSWORD secrets, then run this again to release v$VERSION."
+            exit 0
+          fi
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "v$VERSION is already out."; exit 0; fi
+          printf '%s' "$KEY_BASE64" | base64 -d > "$RUNNER_TEMP/key.jks"
+          KEY="$RUNNER_TEMP/key.jks" android/build.sh
+          rm "$RUNNER_TEMP/key.jks"
+          mkdir -p dist
+          cp android/out/TamaNa.apk "dist/TamaNa-$VERSION.apk"
+          cp -r pc TamaNa-PC && zip -qr "dist/TamaNa-PC-$VERSION.zip" TamaNa-PC
+          NOTES=$(awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md)
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Tama Na $VERSION" --notes "$NOTES"

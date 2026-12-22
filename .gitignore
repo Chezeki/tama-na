@@ -1,0 +1,6 @@
+out/
+*.jks
+*.keystore
+*.p12
+key-base64.txt
+password.txt

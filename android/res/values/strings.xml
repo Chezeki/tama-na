@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tama Na</string>
+    <string name="service_short">Stops endless feeds in Instagram, TikTok, YouTube and Facebook</string>
+    <string name="service_about">Tama Na checks which screen is open in Instagram, TikTok, YouTube and Facebook. If it is an endless feed, Tama Na covers it, leaves it, or blocks swiping. Android will say this service can read your screen, and that is true: it is how the feed gets recognised. Tama Na has no internet access, does not save what it reads, and ignores your other apps. In a phone browser it reads the web address, only to see if it is one of those four sites.</string>
+</resources>
