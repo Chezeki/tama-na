@@ -24,11 +24,11 @@ import java.util.List;
 public final class GuardService extends AccessibilityService implements Shield.Host {
     static volatile GuardService live;
 
-    private static final int QUICK = 40, GAP = 120, HEARTBEAT = 450;
+    private static final int QUICK = 40, GAP = 120, HEARTBEAT = 450, IDLE = 900, GRACE = 600;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private HandlerThread thread;
-    private Handler scanner;
+    private HandlerThread thread, fastThread;
+    private Handler scanner, fast;
     private Shield shield;
     private Store store;
 
@@ -43,6 +43,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private volatile int shieldTop, shieldBottom;
     private volatile long rest = GAP;
     private boolean hushed;
+    private volatile int[] guard;
+    private volatile long hitAt, lastProbe;
+    private volatile boolean muted;
+    private long scanStart, whySince, lastGuardTap;
     private long lastCount, lastJump, lastRewind;
     private int jumps, rewinds, firstPage = -1;
     private View grab;
@@ -52,6 +56,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         shield = new Shield(this, this);
         thread = new HandlerThread("scan"); thread.start();
         scanner = new Handler(thread.getLooper());
+        fastThread = new HandlerThread("probe"); fastThread.start();
+        fast = new Handler(fastThread.getLooper());
         live = this;
         poke(0);
     }
@@ -65,7 +71,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
         live = null;
         if (scanner != null) scanner.removeCallbacksAndMessages(null);
         if (thread != null) thread.quitSafely();
-        if (shield != null) shield.hide();
+        if (fast != null) fast.removeCallbacksAndMessages(null);
+        if (fastThread != null) fastThread.quitSafely();
+        guard = null;
+        if (shield != null) { shield.hide(); shield.guard(null); }
         dropGrab();
     }
 
@@ -82,10 +91,66 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 lastPkg = pkg;
             }
         }
-        if (app == null && !shielded) return;   // Any other app: look no further.
+        if (app == null && !shielded && guard == null) return;   // Any other app: look no further.
+        if (app != null && !shielded && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) pageTurned(e);
         // A new screen gets a fast look. Constant small changes, like a playing video, get a slower one.
         poke(type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ? QUICK : rest);
+    }
+
+    private synchronized void probeSoon(final String app, final String pkg) {
+        if (fast.hasMessages(2)) return;
+        android.os.Message m = android.os.Message.obtain(fast, new Runnable() { @Override public void run() {
+            lastProbe = SystemClock.uptimeMillis();
+            try { probe(app, pkg); } catch (RuntimeException e) { fail(e); }
+        } });
+        m.what = 2;
+        fast.sendMessageAtTime(m, Math.max(SystemClock.uptimeMillis(), lastProbe + 80));
+    }
+
+    /**
+     * Reading a whole screen takes long enough to sneak in one swipe. So look for just the reel player,
+     * lock at once, and let the full scan decide what it really is.
+     */
+    private void probe(String app, String pkg) {
+        if (shielded || !store.on(app)) return;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
+        Point size = new Point();
+        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(size);
+        for (String id : Rules.players(app)) {
+            List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id);
+            if (hits == null) continue;
+            for (AccessibilityNodeInfo n : hits) {
+                final Rect r = new Rect(); n.getBoundsInScreen(r);
+                if (!n.isVisibleToUser() || r.height() < size.y / 2 || r.width() < size.x * 0.6f || r.left > size.x * 0.4f || r.right < size.x * 0.6f) continue;
+                if (muted || shielded) return;
+                hitAt = SystemClock.uptimeMillis();
+                shieldTop = Math.max(0, r.top); shieldBottom = Math.min(size.y, r.bottom);
+                shielded = true;
+                final int top = shieldTop, bottom = shieldBottom;
+                ui.post(new Runnable() { @Override public void run() {
+                    if (live != null && shielded) shield.show(Rules.Kind.LOCK, top, bottom, "Tama na.", "Just this one", null, true);
+                } });
+                poke(0);
+                return;
+            }
+        }
+        muted = false;   // No player on screen, so the next one counts again.
+    }
+
+    private void setGuard(final int[] r) {
+        if (java.util.Arrays.equals(r, guard)) return;
+        guard = r;
+        ui.post(new Runnable() { @Override public void run() { if (live != null) shield.guard(guard); } });
+    }
+
+    @Override public void guardTapped() {
+        long t = SystemClock.uptimeMillis();
+        if (t - lastGuardTap < 2500) return;
+        lastGuardTap = t;
+        store.count("feeds");
+        Toast.makeText(this, "youtube".equals(Rules.appFor(lastPkg)) ? "No Shorts. Tama na." : "No Reels. Tama na.", Toast.LENGTH_SHORT).show();
     }
 
     /** Backstop: if a locked reel somehow moves on to the next one, go back. */
@@ -115,8 +180,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private final Runnable scan = new Runnable() {
         @Override public void run() {
-            long start = SystemClock.uptimeMillis();
-            try { look(); } catch (RuntimeException e) { fail(e); clear(); }
+            long start = scanStart = SystemClock.uptimeMillis();
+            try { look(); } catch (RuntimeException e) { fail(e); setGuard(null); clear(); }
             // Spend at most about a fifth of the time looking, so the battery survives.
             rest = Math.max(GAP, Math.min(700, (SystemClock.uptimeMillis() - start) * 4));
         }
@@ -140,7 +205,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private void look() {
         Rules.Screen s = read();
-        if (s == null || !store.on(s.app)) { clear(); return; }
+        if (s == null || !store.on(s.app)) { setGuard(null); clear(); return; }
         if (Rules.WEB.equals(s.app) && !store.on(Rules.siteFor(s.url))) { clear(); return; }
 
         if (Rules.YT.equals(s.app)) {
@@ -148,6 +213,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
             s.fromChat = chatPass || SystemClock.uptimeMillis() - lastChat < 6000;
         }
         final Rules.Decision d = Rules.decide(s);
+        if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
+            // This scan began before the player appeared, so its answer is already old.
+            if (hitAt >= scanStart) { poke(0); return; }
+            // A fresh scan says this player is fine (comments are open, for example). Don't lock it again.
+            muted = true;
+        }
+        hitAt = 0;
         if (Rules.YT.equals(s.app)) {
             if (d.kind == Rules.Kind.LOCK) chatPass = true;
             else if (chatPass) { chatPass = false; lastChat = -100000; }
@@ -156,11 +228,14 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 || d.why.equals("home feed") || d.why.equals("single post") || d.why.equals("Reels tab"))) from = d.why;
         now = d;
         shieldTop = d.top; shieldBottom = d.bottom;
-        if (d.kind == Rules.Kind.ALLOW) { clear(); return; }
+        setGuard(d.guard);
+        if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(Math.max(IDLE, rest * 2)); return; }
 
         long t = SystemClock.uptimeMillis();
         String why = s.app + d.why;
-        if (!why.equals(lastWhy)) { jumps = 0; rewinds = 0; firstPage = -1; }
+        if (!why.equals(lastWhy)) { jumps = 0; rewinds = 0; firstPage = -1; whySince = t; }
+        // On the way out of a feed, only hold it still. The cover comes out if we are still here after a moment.
+        final boolean leaving = (d.jump != null || d.back) && t - whySince < GRACE;
         if (d.kind == Rules.Kind.COVER && (!why.equals(lastWhy) || !shielded) && t - lastCount > 3000) {
             lastCount = t; store.count("feeds");
         }
@@ -170,7 +245,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         ui.post(new Runnable() {
             @Override public void run() {
                 if (live == null || now != d) return;
-                shield.show(d.kind, d.top, d.bottom, "Tama na.", line, button,  !d.why.equals("Explore"));
+                shield.show(leaving ? Rules.Kind.LOCK : d.kind, d.top, d.bottom, "Tama na.", line, button,  !d.why.equals("Explore"));
             }
         });
 
@@ -184,7 +259,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             lastRewind = t; rewinds++;
             ((AccessibilityNodeInfo) d.rewind.ref).performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         }
-        poke(HEARTBEAT);
+        poke(leaving ? 200 : HEARTBEAT);
     }
 
     private String line(String app, Rules.Decision d) {
@@ -241,7 +316,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
         Rules.Screen s = new Rules.Screen();
         s.url = address; s.barBottom = barBottom;
-        s.app = app; s.activity = activity; s.shielded = shielded; s.shieldTop = shieldTop; s.shieldBottom = shieldBottom; s.from = from; s.keyboardTop = keyboard;
+        s.app = app; s.activity = activity; s.shielded = shielded; s.shieldTop = shieldTop; s.shieldBottom = shieldBottom; s.from = from; s.guard = guard; s.keyboardTop = keyboard;
         Point size = new Point();
         ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(size);
         s.w = size.x; s.h = size.y;
