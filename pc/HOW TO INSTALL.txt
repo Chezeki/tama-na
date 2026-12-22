@@ -1,0 +1,10 @@
+TAMA NA FOR PC (Chrome, Edge, Brave)
+
+1. Unzip this folder somewhere it can stay, like Documents. If you delete it, Tama Na stops working.
+2. Open chrome://extensions (in Edge: edge://extensions).
+3. Turn on Developer mode.
+4. Click "Load unpacked" and pick this folder.
+5. Refresh any Instagram, TikTok, YouTube or Facebook tab that was already open.
+
+Click the Tama Na icon to see your numbers, switch sites on or off, or leave yourself a note.
+Everything stays in your browser. Nothing is sent anywhere.

@@ -1,0 +1,95 @@
+import ph.tamana.app.Rules;
+import ph.tamana.app.Rules.*;
+
+/** Fake screens shaped like the real apps (size: 1440 x 3120). */
+public class RulesTest {
+    static Screen s; static int bad, n;
+    static void screen(String app) { s = new Screen(); s.app = app; s.w = 1440; s.h = 3120; s.keyboardTop = 3120; }
+    static Node add(String id, int l, int t, int r, int b) {
+        Node x = new Node(); x.id = id; x.l = l; x.t = t; x.r = r; x.b = b; s.nodes.add(x); return x; }
+    static Node in(Node p, String id, int l, int t, int r, int b) { Node x = add(id, l, t, r, b); x.parent = p; return x; }
+    static Node desc(String d, int l, int t, int r, int b) { Node x = add("", l, t, r, b); x.desc = d; x.clickable = true; return x; }
+    static void igTabs(String sel) {
+        add("tab_bar", 0, 2800, 1440, 2990); int i = 0;
+        for (String t : new String[]{"feed_tab", "clips_tab", "direct_tab", "search_tab", "profile_tab"}) {
+            Node x = add(t, i * 288, 2800, i * 288 + 288, 2990); x.selected = t.equals(sel); i++; } }
+    static Node tray(int t, int b) {
+        Node row = add("", 0, t, 1440, b); row.scrollable = true; row.cls = "androidx.recyclerview.widget.RecyclerView";
+        for (int i = 0; i < 4; i++) { Node x = in(row, "avatar_image_view", 40 + i * 340, t + 20, 340 + i * 340, b - 80); x.desc = "ana's story, " + i + " of 20, unseen"; }
+        return row; }
+    static void tt(String sel) { int i = 0;
+        for (String t : new String[]{"Home", "Friends", "Create", "Inbox", "Profile"}) { Node x = desc(t, i * 288, 2830, i * 288 + 288, 2990); x.selected = t.equals(sel); i++; } }
+    static void fb(int sel) { String[] t = {"Home", "Reels", "Friends", "Marketplace", "Notifications", "Menu"};
+        for (int i = 0; i < 6; i++) { Node x = desc(t[i] + ", tab " + (i + 1) + " of 6", i * 240, 300, i * 240 + 240, 450); x.selected = i == sel; } }
+    static Decision is(String name, Kind k, String why) {
+        Decision d = Rules.decide(s); n++;
+        boolean ok = d.kind == k && (why == null || d.why.equals(why));
+        if (!ok) bad++;
+        System.out.println((ok ? "ok    " : "WRONG ") + name + " -> " + d.kind + " (" + d.why + ") " + (d.kind == Kind.ALLOW ? "" : d.top + ".." + d.bottom));
+        return d; }
+    static void check(String name, boolean ok) { n++; if (!ok) bad++; System.out.println((ok ? "ok    " : "WRONG ") + "  " + name); }
+
+    public static void main(String[] a) {
+        Decision d;
+        screen("instagram"); igTabs("feed_tab"); add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); Node f = add("list", 0, 100, 1440, 2800); f.scrollable = true;
+        d = is("IG home", Kind.COVER, "home feed"); check("cover starts under stories, stops at tabs", d.top == 720 && d.bottom == 2800); check("DM button works", d.messages != null && d.messages.id.equals("direct_tab"));
+        for (Node x : s.nodes) if (x.t >= 720) x.visible = false; s.shielded = true;
+        is("IG home while already covered", Kind.COVER, "home feed");
+        screen("instagram"); igTabs("feed_tab"); f = add("list", 0, 100, 1440, 2800); f.scrollable = true; Node h = in(f, "row_feed_photo_profile_imageview", 20, 900, 180, 1060); h.desc = "ana has an unseen story";
+        d = is("IG home, scrolled past stories", Kind.COVER, "home feed"); check("rewinds to the stories", d.rewind == f);
+        screen("instagram"); igTabs("clips_tab"); add("clips_viewer_view_pager", 0, 0, 1440, 2800);
+        d = is("IG Reels tab", Kind.COVER, "Reels tab"); check("jumps to DMs", d.jump.id.equals("direct_tab"));
+        screen("instagram"); igTabs("clips_tab"); is("IG Reels tab, still loading", Kind.COVER, "Reels tab");
+        screen("instagram"); igTabs("feed_tab"); tray(300, 720); add("clips_viewer_view_pager", 0, 100, 1440, 2800); is("IG new Reels-first home", Kind.COVER, "home feed");
+        screen("instagram"); add("clips_viewer_view_pager", 0, 0, 1440, 2800); add("reply_bar_container", 0, 2800, 1440, 2990); is("IG reel from a DM", Kind.LOCK, "reel from a friend");
+        s.keyboardTop = 1900; d = is("IG replying to a DM reel", Kind.LOCK, null); check("keyboard stays usable", d.bottom == 1900);
+        screen("instagram"); add("clips_viewer_view_pager", 0, 0, 1440, 900); add("clips_video_container", 0, 0, 1440, 2990); add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); is("IG reel comments open", Kind.ALLOW, "reel comments");
+        screen("instagram"); igTabs("search_tab"); add("clips_viewer_view_pager", 0, 0, 1440, 2800); is("IG reel opened from Explore", Kind.LOCK, "single reel");
+        screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); tray(500, 900); is("IG inbox", Kind.ALLOW, "messages");
+        screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); add("clips_video_container", 300, 900, 1000, 2000); is("IG chat with a reel bubble", Kind.ALLOW, "messages");
+        screen("instagram"); igTabs("feed_tab"); add("reel_viewer_root", 0, 0, 1440, 3120); is("IG story", Kind.ALLOW, "story");
+        screen("instagram"); igTabs("search_tab"); add("action_bar_search_edit_text", 0, 120, 1440, 280); d = is("IG Explore", Kind.LOCK, "Explore"); check("search bar stays free", d.top == 280 && d.bottom == 2800);
+        s.nodes.get(s.nodes.size() - 1).focused = true; is("IG typing a search", Kind.ALLOW, "searching");
+        screen("instagram"); igTabs("search_tab"); add("action_bar_search_edit_text", 0, 2600, 1440, 2780); d = is("IG Explore, search bar at the bottom", Kind.LOCK, "Explore"); check("bottom search bar stays free", d.bottom == 2600);
+        screen("instagram"); igTabs("search_tab"); add("profile_header_container", 0, 300, 1440, 1200); is("IG friend's profile from search", Kind.ALLOW, "profile");
+        screen("instagram"); igTabs("profile_tab"); is("IG my profile", Kind.ALLOW, "profile");
+        for (String from : new String[]{"messages", "single post", "Explore"}) { screen("instagram"); s.from = from; add("action_bar_container", 0, 100, 1440, 280); add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); d = is("IG post opened from " + from, Kind.LOCK, "single post"); check("back button stays free", d.top == 280); }
+        add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); is("IG comments on that post", Kind.ALLOW, "post comments");
+        screen("instagram"); igTabs("search_tab"); s.from = "profile"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG friend's posts from their profile", Kind.ALLOW, "posts on a profile");
+        screen("instagram"); igTabs("search_tab"); add("follow_list_container", 0, 300, 1440, 2800); is("IG follower list", Kind.ALLOW, "follower list");
+        screen("instagram"); s.shielded = true; s.shieldTop = 720; s.shieldBottom = 2800; add("direct_thread_header", 0, 100, 1440, 300); add("reel_viewer_root", 0, 0, 1440, 400).visible = false; is("IG hidden view outside the cover is ignored", Kind.ALLOW, "messages");
+        screen("instagram"); add("some_settings_page", 0, 0, 1440, 3120); is("IG settings", Kind.ALLOW, null);
+
+        screen("youtube"); add("pivot_bar", 0, 2800, 1440, 2990); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); add("reel_player_page_container", 0, 0, 1440, 2800);
+        d = is("YT Shorts", Kind.COVER, "Shorts"); check("goes to YT Home", d.jump.desc.equals("Home"));
+        s.fromChat = true; is("YT Short from a chat link", Kind.LOCK, "Short from a friend");
+        screen("youtube"); add("reel_player_page_container", 0, 0, 1440, 3000); d = is("YT Shorts without tabs", Kind.COVER, "Shorts"); check("uses Back", d.back);
+        screen("youtube"); add("watch_player", 0, 100, 1440, 900); is("YT normal video", Kind.ALLOW, null);
+        screen("youtube"); add("reel_recycler", 0, 1200, 1440, 1900); is("YT home with a Shorts shelf", Kind.ALLOW, null);
+
+        screen("tiktok"); tt("Home"); add("player_view", 0, 0, 1440, 2830); d = is("TikTok For You", Kind.COVER, "TikTok feed"); check("goes to Inbox", d.jump.desc.equals("Inbox"));
+        screen("tiktok"); tt("Friends"); add("player_view", 0, 0, 1440, 2830); is("TikTok Friends feed", Kind.COVER, "TikTok feed");
+        screen("tiktok"); tt("Inbox"); is("TikTok inbox", Kind.ALLOW, null);
+        screen("tiktok"); tt("Profile"); is("TikTok profile", Kind.ALLOW, null);
+        screen("tiktok"); add("player_view", 0, 0, 1440, 2900); is("TikTok from a DM", Kind.LOCK, "single TikTok");
+        screen("tiktok"); add("chat_list", 0, 0, 1440, 2900); is("TikTok chat", Kind.ALLOW, null);
+
+        screen("facebook"); fb(0); tray(700, 1300); d = is("FB home", Kind.COVER, "Facebook feed"); check("stories stay", d.top == 1300 && d.bottom == 3120);
+        screen("facebook"); fb(1); d = is("FB Reels tab", Kind.COVER, "Facebook Reels"); check("goes to FB Home", d.jump.desc.startsWith("Home"));
+        screen("facebook"); fb(4); is("FB notifications", Kind.ALLOW, null);
+        screen("facebook"); fb(0); s.activity = "com.facebook.stories.viewer.activity.StoryViewerActivity"; is("FB story", Kind.ALLOW, "story");
+        screen("facebook"); Node l = add("", 0, 0, 1440, 3000); l.scrollable = true; l.cls = "androidx.recyclerview.widget.RecyclerView"; Node v = in(l, "", 0, 0, 1440, 3000); v.cls = "android.view.SurfaceView"; is("FB single reel", Kind.LOCK, "single Facebook reel");
+        screen("facebook"); add("", 0, 0, 1440, 3000); is("FB post or group page", Kind.ALLOW, null);
+        screen("youtube"); add("watch_player", 0, 100, 1440, 910); add("reel_recycler", 0, 0, 1440, 3000); is("YT long video with a Short still open behind it", Kind.ALLOW, "normal video");
+        screen("youtube"); s.w = 3120; s.h = 1440; s.keyboardTop = 1440; add("watch_player", 0, 0, 3120, 1440); is("YT long video in fullscreen", Kind.ALLOW, "normal video");
+        String[][] web = {
+            {"youtube.com/watch?v=abc", "ALLOW"}, {"m.youtube.com/watch", "ALLOW"}, {"youtube.com", "ALLOW"}, {"m.youtube.com/shorts/abc", "COVER"},
+            {"instagram.com/reels/", "COVER"}, {"https://www.instagram.com/reel/abc/", "LOCK"}, {"instagram.com/direct/inbox/", "ALLOW"}, {"instagram.com", "ALLOW"},
+            {"instagram.com/accounts/login", "ALLOW"}, {"tiktok.com/foryou", "COVER"}, {"tiktok.com/@ana/video/12", "LOCK"}, {"tiktok.com/messages", "ALLOW"}, {"tiktok.com/@ana", "ALLOW"},
+            {"m.facebook.com/reel/55", "LOCK"}, {"facebook.com/reel/", "COVER"}, {"facebook.com/watch/?v=9", "ALLOW"}, {"facebook.com/ana/videos/9", "ALLOW"}, {"facebook.com/v19.0/dialog/oauth", "ALLOW"},
+            {"example.edu", "ALLOW"}, {"notinstagram.com/reels", "ALLOW"}, {"instagram.com.evil.site/reels", "ALLOW"}, {"instagram.com reels", "ALLOW"}};
+        for (String[] w : web) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
+        screen("browser"); s.url = "instagram.com"; s.barBottom = 260; Node web1 = add("", 0, 260, 1440, 2850); web1.cls = "android.webkit.WebView"; add("", 0, 2700, 288, 2850).desc = "Reels"; d = is("web: instagram.com, signed in", Kind.COVER, "feed in a browser"); check("browser buttons stay free", d.top == 260 && d.bottom == 2850);
+        System.out.println(n - bad + "/" + n + " passed"); if (bad > 0) System.exit(1);
+    }
+}

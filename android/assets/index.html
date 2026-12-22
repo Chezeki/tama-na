@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tama Na</title>
+<style>
+@font-face{font-family:Bricolage;src:url(bricolage.woff2);font-weight:200 800}
+:root{--paper:#FFF6DF;--card:#FFFDF6;--ink:#1B1A17;--soft:#645D4D;--line:#E6D9B8;--mango:#FFC22E;--red:#C9252B;--off:#8C8370}
+@media(prefers-color-scheme:dark){:root{--paper:#1B1A17;--card:#26241F;--ink:#FFF6DF;--soft:#B9AF98;--line:#3B372E;--red:#FF7A74;--off:#7D7565}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;padding:28px 20px 48px;max-width:560px;margin:auto}
+h1,h2,.num,button.big{font-family:Bricolage,sans-serif}
+header{display:flex;gap:18px;align-items:center;margin-bottom:28px}
+header .icon{width:64px;height:64px;flex:none}
+h1{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em}
+#status{color:var(--soft);margin-top:6px}
+h2{font-size:21px;font-weight:700;margin:36px 0 12px}
+p.hint{color:var(--soft);margin-bottom:12px}
+.setup{background:var(--mango);color:#1B1A17;border-radius:20px;padding:22px 20px}
+.setup h2{margin:0 0 14px}
+ol{list-style:none;padding:0;counter-reset:n}
+ol li{counter-increment:n;padding:0 0 16px 38px;position:relative}
+ol li:before{content:counter(n);position:absolute;left:0;top:0;font:700 19px/1.3 Bricolage,sans-serif}
+ol li:last-child{padding-bottom:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button.big{display:block;margin-top:10px;background:#1B1A17;color:#FFF6DF;border-radius:12px;padding:13px 20px;font-weight:700;min-height:48px}
+button.line{border:1.5px solid var(--ink);border-radius:12px;padding:11px 18px;min-height:48px;font-weight:600}
+button:focus-visible,textarea:focus-visible,input:focus-visible+i{outline:3px solid var(--mango);outline-offset:2px}
+.today{display:flex;gap:32px}
+.num{font-size:60px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.today div span{color:var(--soft);display:block;margin-top:4px}
+#week{color:var(--soft);margin-top:14px}
+.apps{border-top:1px solid var(--line)}
+.apps label{display:flex;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.apps b{font:700 18px/1.3 Bricolage,sans-serif;display:block}
+.apps small{font-size:14.5px;color:var(--soft);display:block}
+.apps span{flex:1}
+.apps em{font-style:normal;font-weight:600;font-size:14.5px;color:var(--red);display:block}
+.apps input{position:absolute;opacity:0}
+.apps i{flex:none;width:52px;height:32px;border-radius:16px;background:var(--off);position:relative;transition:background .15s}
+.apps i:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:4px;top:4px;transition:left .15s}
+.apps input:checked+i{background:var(--mango)}
+.apps input:checked+i:after{left:24px;background:#1B1A17}
+textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;resize:none;height:84px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+details{border-top:1px solid var(--line);padding:16px 0;color:var(--soft)}
+details+details{margin-top:0}
+summary{color:var(--ink);font-weight:600;cursor:pointer}
+details p{margin-top:8px}
+#say{color:var(--red);margin-top:12px;font-weight:600}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><svg class="icon" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30" fill="#FFC22E"/><g transform="translate(29.8 15.4) scale(1.8)"><path fill="#1B1A17" d="M3.2,0H34.8A3.2,3.2 0 0 1 38,3.2V8.8A3.2,3.2 0 0 1 34.8,12H3.2A3.2,3.2 0 0 1 0,8.8V3.2A3.2,3.2 0 0 1 3.2,0ZM7.2,14.5H30.8A3.2,3.2 0 0 1 34,17.7V22.3A3.2,3.2 0 0 1 30.8,25.5H7.2A3.2,3.2 0 0 1 4,22.3V17.7A3.2,3.2 0 0 1 7.2,14.5ZM11.2,28H26.8A3.2,3.2 0 0 1 30,31.2V34.8A3.2,3.2 0 0 1 26.8,38H11.2A3.2,3.2 0 0 1 8,34.8V31.2A3.2,3.2 0 0 1 11.2,28Z"/><path fill="#E5383B" d="M12.8,47.5A6.2,6.2 0 1 1 25.2,47.5A6.2,6.2 0 1 1 12.8,47.5Z"/></g></svg><div><h1>Tama Na</h1><p id="status"></p></div></header>
+
+<section class="setup" id="setup" hidden>
+  <h2>Three steps, once</h2>
+  <ol>
+    <li>Tap the button, find <b>Tama Na</b> <span id="where"></span> and turn it on.<button class="big" onclick="App.openAccessibility()">Open accessibility settings</button></li>
+    <li><b>Greyed out or "restricted setting"?</b> Android does that to apps from outside the Play Store. Open app info, tap the three dots at the top right, choose <b>Allow restricted settings</b>, then redo step 1.<button class="big" onclick="App.openAppInfo()">Open app info</button></li>
+    <li>In app info, set <b>Battery</b> to <b>Unrestricted</b> so your phone doesn't put Tama Na to sleep.</li>
+  </ol>
+</section>
+
+<section id="stats"><h2>Today</h2>
+  <div class="today"><div><div class="num" id="feeds">0</div><span id="feedsL"></span></div><div><div class="num" id="swipes">0</div><span id="swipesL"></span></div></div>
+  <p id="week"></p></section>
+
+<h2>What gets stopped</h2>
+<p class="hint">Switching something off takes 10 minutes. Tap it again to cancel.</p>
+<div class="apps" id="apps"></div>
+
+<h2>A note to yourself</h2>
+<p class="hint">Shows up in place of the feed. Be nice, or don't.</p>
+<textarea id="note" maxlength="140" aria-label="Note to yourself" placeholder="You have a quiz tomorrow."></textarea>
+
+<h2>Something slipped through?</h2>
+<p class="hint">These apps change their layout often. Capture the screen that got past Tama Na and share it so the rule can be fixed. The report has positions and button names, not your messages or captions.</p>
+<div class="row"><button class="line" id="cap">Capture a screen</button><button class="line" id="share" hidden>Share the report</button></div>
+<p id="say" role="status"></p>
+
+<h2>Good to know</h2>
+<details><summary>What can Tama Na see?</summary><p>Which screen is open in these four apps. It checks the layout, decides, and forgets it. It has no internet permission, so nothing can leave your phone. In a phone browser it reads the web address, only to see if it is one of those four sites. In any other app, it only notices the app's name.</p></details>
+<details><summary>Why can't I scroll a reel someone sent me?</summary><p>You get the one they sent. Tapping, liking, replying and comments still work. Swiping to the next one doesn't.</p></details>
+<details><summary>It keeps turning off</summary><p>Your phone is putting it to sleep. Open app info, tap Battery and choose Unrestricted.</p><button class="line" style="margin-top:12px;color:var(--ink)" onclick="App.openAppInfo()">Open app info</button></details>
+<details><summary>I need it off right now</summary><p>Turn it off in your phone's accessibility settings. That exit is always open on purpose, in case you're stuck or something breaks.</p></details>
+<details><summary>My bank app complains</summary><p>Some bank apps refuse to open while any accessibility service is on. Turn Tama Na off in accessibility settings, do your banking, then turn it back on.</p></details>
+
+<script>
+var APPS=[["instagram","Instagram","Feed and Reels are gone, Explore can't scroll. Messages and stories stay."],
+["tiktok","TikTok","For You and Friends are gone. Inbox, profiles and videos sent to you stay."],
+["youtube","YouTube Shorts","Shorts are gone, unless someone sent you one. Normal videos are never limited."],
+["facebook","Facebook","Feed and Reels are gone. Stories, groups and Marketplace stay."],
+["browser","Phone browsers","The same feeds opened in Chrome, Samsung Internet and others. Reads the web address to spot them."]];
+if(!window.App){var demo={enabled:!/setup/.test(location.hash),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:false,browser:true},left:{},note:"",report:false,
+week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
+window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(){},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
+function $(i){return document.getElementById(i)}
+function many(n,one,more){return n===1?one:more}
+$("apps").innerHTML=APPS.map(function(a){return'<label><span><b>'+a[1]+'</b><small>'+a[2]+'</small><em data-l="'+a[0]+'"></em></span><input type="checkbox" role="switch" aria-label="'+a[1]+'" data-a="'+a[0]+'"><i></i></label>'}).join("");
+$("apps").addEventListener("change",function(e){var a=e.target.dataset.a,s=JSON.parse(App.state());App.setApp(a,s.left[a]>0||!s.apps[a]);refresh()});
+$("note").addEventListener("input",function(){App.setNote(this.value)});
+$("cap").onclick=function(){$("say").textContent=App.startReport()?"Now go to the screen that slipped through and tap the yellow button.":"Turn Tama Na on in accessibility settings first."};
+$("share").onclick=function(){App.shareReport()};
+function refresh(){var s=JSON.parse(App.state()),t=s.week[6],f=0,w=0,on=0;
+s.week.forEach(function(d){f+=d.feeds;w+=d.swipes});
+document.querySelectorAll("[data-a]").forEach(function(c){var a=c.dataset.a,l=s.left[a];c.checked=s.apps[a];on+=c.checked&&a!=="browser";
+document.querySelector("[data-l="+a+"]").textContent=l>0?"Off in "+Math.floor(l/60000)+":"+String(Math.floor(l/1000)%60).padStart(2,"0")+". Tap to cancel.":""});
+$("setup").hidden=s.enabled;$("stats").hidden=!s.enabled;
+$("where").textContent=s.samsung?"under Installed apps":"in the list";
+$("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":on?"On guard in "+on+many(on," app"," apps"):"On, but every app is switched off";
+$("feeds").textContent=t.feeds;$("swipes").textContent=t.swipes;
+$("feedsL").textContent=many(t.feeds,"feed stopped","feeds stopped");$("swipesL").textContent=many(t.swipes,"swipe blocked","swipes blocked");
+$("week").textContent="Last 7 days: "+f+many(f," feed"," feeds")+" stopped, "+w+many(w," swipe"," swipes")+" blocked.";
+if(document.activeElement!==$("note"))$("note").value=s.note;$("share").hidden=!(s.report||s.error);if(s.error&&!$("say").textContent)$("say").textContent="Tama Na hit an error. Tap Share the report to pass it on."}
+refresh();setInterval(refresh,1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
+</script></body></html>

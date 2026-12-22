@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tama Na</title><style>
+@font-face{font-family:Bricolage;src:url(bricolage.woff2);font-weight:200 800}
+:root{--paper:#FFF6DF;--card:#FFFDF6;--ink:#1B1A17;--soft:#645D4D;--line:#E6D9B8;--mango:#FFC22E;--red:#C9252B;--off:#8C8370}
+@media(prefers-color-scheme:dark){:root{--paper:#1B1A17;--card:#26241F;--ink:#FFF6DF;--soft:#B9AF98;--line:#3B372E;--red:#FF7A74;--off:#7D7565}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,system-ui,sans-serif;padding:22px 20px 24px;width:380px}
+h1,h2,.num,button.big{font-family:Bricolage,sans-serif}
+header{display:flex;gap:18px;align-items:center;margin-bottom:20px}
+header .icon{width:52px;height:52px;flex:none}
+h1{font-size:30px;line-height:1;font-weight:800;letter-spacing:-.02em}
+#status{color:var(--soft);margin-top:6px}
+h2{font-size:18px;font-weight:700;margin:24px 0 8px}
+p.hint{color:var(--soft);margin-bottom:12px}
+.setup{background:var(--mango);color:#1B1A17;border-radius:20px;padding:22px 20px}
+.setup h2{margin:0 0 14px}
+ol{list-style:none;padding:0;counter-reset:n}
+ol li{counter-increment:n;padding:0 0 16px 38px;position:relative}
+ol li:before{content:counter(n);position:absolute;left:0;top:0;font:700 19px/1.3 Bricolage,sans-serif}
+ol li:last-child{padding-bottom:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button.big{display:block;margin-top:10px;background:#1B1A17;color:#FFF6DF;border-radius:12px;padding:13px 20px;font-weight:700;min-height:48px}
+button.line{border:1.5px solid var(--ink);border-radius:12px;padding:11px 18px;min-height:48px;font-weight:600}
+button:focus-visible,textarea:focus-visible,input:focus-visible+i{outline:3px solid var(--mango);outline-offset:2px}
+.today{display:flex;gap:32px}
+.num{font-size:46px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.today div span{color:var(--soft);display:block;margin-top:4px}
+#week{color:var(--soft);margin-top:14px}
+.apps{border-top:1px solid var(--line)}
+.apps label{display:flex;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.apps b{font:700 18px/1.3 Bricolage,sans-serif;display:block}
+.apps small{font-size:14.5px;color:var(--soft);display:block}
+.apps span{flex:1}
+.apps em{font-style:normal;font-weight:600;font-size:14px;color:var(--red);display:block}
+.apps input{position:absolute;opacity:0}
+.apps i{flex:none;width:52px;height:32px;border-radius:16px;background:var(--off);position:relative;transition:background .15s}
+.apps i:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:4px;top:4px;transition:left .15s}
+.apps input:checked+i{background:var(--mango)}
+.apps input:checked+i:after{left:24px;background:#1B1A17}
+textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;resize:none;height:84px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+details{border-top:1px solid var(--line);padding:16px 0;color:var(--soft)}
+details+details{margin-top:0}
+summary{color:var(--ink);font-weight:600;cursor:pointer}
+details p{margin-top:8px}
+#say{color:var(--red);margin-top:12px;font-weight:600}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><svg class="icon" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30" fill="#FFC22E"/><g transform="translate(29.8 15.4) scale(1.8)"><path fill="#1B1A17" d="M3.2,0H34.8A3.2,3.2 0 0 1 38,3.2V8.8A3.2,3.2 0 0 1 34.8,12H3.2A3.2,3.2 0 0 1 0,8.8V3.2A3.2,3.2 0 0 1 3.2,0ZM7.2,14.5H30.8A3.2,3.2 0 0 1 34,17.7V22.3A3.2,3.2 0 0 1 30.8,25.5H7.2A3.2,3.2 0 0 1 4,22.3V17.7A3.2,3.2 0 0 1 7.2,14.5ZM11.2,28H26.8A3.2,3.2 0 0 1 30,31.2V34.8A3.2,3.2 0 0 1 26.8,38H11.2A3.2,3.2 0 0 1 8,34.8V31.2A3.2,3.2 0 0 1 11.2,28Z"/><path fill="#E5383B" d="M12.8,47.5A6.2,6.2 0 1 1 25.2,47.5A6.2,6.2 0 1 1 12.8,47.5Z"/></g></svg><div><h1>Tama Na</h1><p id="status"></p></div></header>
+<h2>Today</h2><div class="today"><div><div class="num" id="feeds">0</div><span>feeds stopped</span></div><div><div class="num" id="swipes">0</div><span>scrolls blocked</span></div></div>
+<h2>What gets stopped</h2><p class="hint">Switching something off takes 10 minutes. Tap it again to cancel.</p><div class="apps" id="apps"></div>
+<h2>A note to yourself</h2><textarea id="note" maxlength="140" aria-label="Note to yourself" placeholder="You have a quiz tomorrow."></textarea>
+<script src="popup.js"></script></body></html>

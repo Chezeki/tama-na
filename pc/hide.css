@@ -1,0 +1,10 @@
+/* Shortcuts into the feeds. Only active while the matching switch is on. */
+html[data-tamana="youtube"] :is(ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], grid-shelf-view-model:has(a[href^="/shorts/"]),
+  ytd-rich-item-renderer:has(a[href^="/shorts/"]), ytd-video-renderer:has(a#thumbnail[href^="/shorts/"]), ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+  ytd-compact-video-renderer:has(a[href^="/shorts/"]), ytm-shorts-lockup-view-model, ytm-reel-shelf-renderer,
+  ytd-guide-entry-renderer:has(a[title="Shorts"]), ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]), ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+  ytd-rich-section-renderer:has(a[href^="/shorts/"]), ytm-pivot-bar-item-renderer:has(.pivot-shorts)),
+html[data-tamana="instagram"] a[href="/reels/"],
+html[data-tamana="facebook"] :is([aria-label="Next Card" i], [aria-label="Previous Card" i], [aria-label="Reels tray" i]),
+html[data-tamana="tiktok"] :is([data-e2e="arrow-right"], [data-e2e="arrow-left"], [data-e2e="feed-navigation-prev"], [data-e2e="feed-navigation-next"], [data-e2e="recommend-list-item-container"]) { display: none !important; }
+html[data-tamana-mode="feed"] :is(main article, [role="feed"], [data-pagelet^="FeedUnit"]) { visibility: hidden !important; }
