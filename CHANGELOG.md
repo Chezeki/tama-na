@@ -1,5 +1,11 @@
 # Changes
 
+## 1.7
+
+- A cleaner app: the main screen is just your numbers and switches
+- New pages for how it works, your note, and fixing problems
+- The PC version works the same as 1.5
+
 ## 1.6
 
 - Instagram's Home takes you to your messages. Profiles stay open. Press Back twice in your inbox to leave

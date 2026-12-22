@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); web.evaluateJavascript("window.refresh&&refresh()", null); }
+    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
     private boolean enabled() {

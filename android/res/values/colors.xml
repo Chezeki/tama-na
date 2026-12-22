@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><color name="paper">#FFFFF6DF</color><color name="mango">#FFFFC22E</color></resources>
+<resources><color name="paper">#FFFFFFFF</color><color name="mango">#FFFFC22E</color><color name="top">#FFFFC22E</color></resources>
