@@ -3,116 +3,175 @@
 <title>Tama Na</title>
 <style>
 @font-face{font-family:Bricolage;src:url(bricolage.woff2);font-weight:200 800}
-:root{--paper:#FFF6DF;--card:#FFFDF6;--ink:#1B1A17;--soft:#645D4D;--line:#E6D9B8;--mango:#FFC22E;--red:#C9252B;--off:#8C8370}
-@media(prefers-color-scheme:dark){:root{--paper:#1B1A17;--card:#26241F;--ink:#FFF6DF;--soft:#B9AF98;--line:#3B372E;--red:#FF7A74;--off:#7D7565}}
+:root{--page:#FFFFFF;--ink:#1B1A17;--soft:#5F5A4E;--line:#E9E6DD;--top:#FFC22E;--topink:#1B1A17;--topsoft:#4A3A0C;--red:#C9252B;--on:#1B1A17;--knob:#FFC22E;--off:#8A867B;--fill:#F4F2EB}
+@media(prefers-color-scheme:dark){:root{--page:#171613;--ink:#F6F2E6;--soft:#B3AD9D;--line:#33302A;--top:#262420;--topink:#FFC22E;--topsoft:#D8CDB0;--red:#FF8A84;--on:#FFC22E;--knob:#1B1A17;--off:#7A756A;--fill:#24221E}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:var(--paper);color:var(--ink);font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;padding:28px 20px 48px;max-width:560px;margin:auto}
-h1,h2,.num,button.big{font-family:Bricolage,sans-serif}
-header{display:flex;gap:18px;align-items:center;margin-bottom:28px}
-header .icon{width:64px;height:64px;flex:none}
-h1{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em}
-#status{color:var(--soft);margin-top:6px}
-h2{font-size:21px;font-weight:700;margin:36px 0 12px}
-p.hint{color:var(--soft);margin-bottom:12px}
-.setup{background:var(--mango);color:#1B1A17;border-radius:20px;padding:22px 20px}
-.setup h2{margin:0 0 14px}
-ol{list-style:none;padding:0;counter-reset:n}
-ol li{counter-increment:n;padding:0 0 16px 38px;position:relative}
-ol li:before{content:counter(n);position:absolute;left:0;top:0;font:700 19px/1.3 Bricolage,sans-serif}
-ol li:last-child{padding-bottom:0}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-button.big{display:block;margin-top:10px;background:#1B1A17;color:#FFF6DF;border-radius:12px;padding:13px 20px;font-weight:700;min-height:48px}
-button.line{border:1.5px solid var(--ink);border-radius:12px;padding:11px 18px;min-height:48px;font-weight:600}
-button:focus-visible,textarea:focus-visible,input:focus-visible+i{outline:3px solid var(--mango);outline-offset:2px}
-.today{display:flex;gap:32px}
-.num{font-size:60px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.today div span{color:var(--soft);display:block;margin-top:4px}
-#week{color:var(--soft);margin-top:14px}
-.apps{border-top:1px solid var(--line)}
-.apps label{display:flex;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
-.apps b{font:700 18px/1.3 Bricolage,sans-serif;display:block}
-.apps small{font-size:14.5px;color:var(--soft);display:block}
-.apps span{flex:1}
-.apps em{font-style:normal;font-weight:600;font-size:14.5px;color:var(--red);display:block}
-.apps input{position:absolute;opacity:0}
-.apps i{flex:none;width:52px;height:32px;border-radius:16px;background:var(--off);position:relative;transition:background .15s}
-.apps i:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:4px;top:4px;transition:left .15s}
-.apps input:checked+i{background:var(--mango)}
-.apps input:checked+i:after{left:24px;background:#1B1A17}
-textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;resize:none;height:84px}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-details{border-top:1px solid var(--line);padding:16px 0;color:var(--soft)}
-details+details{margin-top:0}
-summary{color:var(--ink);font-weight:600;cursor:pointer}
-details p{margin-top:8px}
-#say{color:var(--red);margin-top:12px;font-weight:600}
+body{background:var(--page);color:var(--ink);font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif}
+h1,h2,.name{font-family:Bricolage,sans-serif}
+.top{background:var(--top);color:var(--topink);padding:24px 24px 28px}
+.in{max-width:520px;margin:auto}
+.brand{display:flex;align-items:center;gap:12px;font:700 18px Bricolage,sans-serif}
+.brand svg{width:22px;height:31px;overflow:visible}
+@media(prefers-color-scheme:dark){.brand path:first-child{fill:#F6F2E6}}
+h1{font-size:34px;line-height:1.08;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+#home h1{margin:36px 0 10px}
+.top p{color:var(--topsoft)}
+main{padding:8px 24px 48px}
+button,a{font:inherit;color:inherit;background:none;border:0;text-decoration:none;cursor:pointer;text-align:left}
+.sw{display:flex;align-items:center;gap:16px;min-height:72px;border-bottom:1px solid var(--line);cursor:pointer}
+.sw>span{flex:1}
+.name{font-size:18px;font-weight:700;line-height:1.3;display:block}
+small{font-size:14.5px;color:var(--soft);display:block}
+small.wait{color:var(--red);font-weight:600}
+.sw input{position:absolute;opacity:0}
+.sw i{flex:none;width:50px;height:30px;border-radius:15px;background:var(--off);position:relative;transition:background .15s}
+.sw i:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;left:4px;top:4px;transition:left .15s}
+.sw input:checked+i{background:var(--on)}
+.sw input:checked+i:after{left:24px;background:var(--knob)}
+.go{display:flex;align-items:center;min-height:60px;width:100%;gap:16px}
+.go span{flex:1;min-width:0}
+.go small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go svg{width:9px;height:16px;flex:none;stroke:var(--soft);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.links{margin-top:20px}
+.back{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0 14px;font-weight:600}
+.back svg{width:9px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:inline-block;background:var(--on);color:var(--page);border-radius:12px;padding:12px 20px;min-height:48px;font-weight:700;margin-top:14px}
+.btn.q{background:none;color:var(--ink);border:1.5px solid var(--ink)}
+@media(prefers-color-scheme:dark){.btn{color:#1B1A17}}
+h2{font-size:22px;font-weight:700;margin:36px 0 8px}
+p+p{margin-top:12px}
+.soft{color:var(--soft)}
+.case{display:grid;grid-template-columns:72px 1fr;gap:20px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.case .name{margin-bottom:2px}
+.ph{fill:var(--page);stroke:var(--ink);stroke-width:3}
+.a{fill:var(--line)}.b{fill:var(--off)}.pl{fill:#fff}.st{stroke:var(--ink);stroke-width:3.5;stroke-linecap:round}
+.cv{fill:#1B1A17;stroke:var(--ink);stroke-width:3}.dot{fill:#E5383B}
+dl{margin-top:4px}
+dt{font:700 17px Bricolage,sans-serif;margin-top:16px}
+dd{margin:2px 0 0;color:var(--soft)}
+ol{padding-left:22px}
+ol li{padding:0 0 18px 6px}
+ol li::marker{font:700 17px Bricolage,sans-serif}
+textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;border-radius:14px;padding:16px;resize:none;height:120px;margin-top:20px}
+#say{color:var(--red);font-weight:600;margin-top:14px}
+:focus-visible,.sw input:focus-visible+i{outline:3px solid var(--off);outline-offset:3px;border-radius:12px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<header><svg class="icon" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30" fill="#FFC22E"/><g transform="translate(29.8 15.4) scale(1.8)"><path fill="#1B1A17" d="M3.2,0H34.8A3.2,3.2 0 0 1 38,3.2V8.8A3.2,3.2 0 0 1 34.8,12H3.2A3.2,3.2 0 0 1 0,8.8V3.2A3.2,3.2 0 0 1 3.2,0ZM7.2,14.5H30.8A3.2,3.2 0 0 1 34,17.7V22.3A3.2,3.2 0 0 1 30.8,25.5H7.2A3.2,3.2 0 0 1 4,22.3V17.7A3.2,3.2 0 0 1 7.2,14.5ZM11.2,28H26.8A3.2,3.2 0 0 1 30,31.2V34.8A3.2,3.2 0 0 1 26.8,38H11.2A3.2,3.2 0 0 1 8,34.8V31.2A3.2,3.2 0 0 1 11.2,28Z"/><path fill="#E5383B" d="M12.8,47.5A6.2,6.2 0 1 1 25.2,47.5A6.2,6.2 0 1 1 12.8,47.5Z"/></g></svg><div><h1>Tama Na</h1><p id="status"></p></div></header>
 
-<section class="setup" id="setup" hidden>
-  <h2>Three steps, once</h2>
-  <ol>
-    <li>Tap the button, find <b>Tama Na</b> <span id="where"></span> and turn it on.<button class="big" onclick="App.openAccessibility()">Open accessibility settings</button></li>
-    <li><b>Greyed out or "restricted setting"?</b> Android does that to apps from outside the Play Store. Open app info, tap the three dots at the top right, choose <b>Allow restricted settings</b>, then redo step 1.<button class="big" onclick="App.openAppInfo()">Open app info</button></li>
-    <li>In app info, set <b>Battery</b> to <b>Unrestricted</b> so your phone doesn't put Tama Na to sleep.</li>
-  </ol>
-</section>
+<div id="home">
+  <div class="top"><div class="in">
+    <div class="brand"><svg viewBox="0 0 38 54" aria-hidden="true"><path fill="#1B1A17" d="M3.2,0H34.8A3.2,3.2 0 0 1 38,3.2V8.8A3.2,3.2 0 0 1 34.8,12H3.2A3.2,3.2 0 0 1 0,8.8V3.2A3.2,3.2 0 0 1 3.2,0ZM7.2,14.5H30.8A3.2,3.2 0 0 1 34,17.7V22.3A3.2,3.2 0 0 1 30.8,25.5H7.2A3.2,3.2 0 0 1 4,22.3V17.7A3.2,3.2 0 0 1 7.2,14.5ZM11.2,28H26.8A3.2,3.2 0 0 1 30,31.2V34.8A3.2,3.2 0 0 1 26.8,38H11.2A3.2,3.2 0 0 1 8,34.8V31.2A3.2,3.2 0 0 1 11.2,28Z"/><path fill="#E5383B" d="M12.8,47.5A6.2,6.2 0 1 1 25.2,47.5A6.2,6.2 0 1 1 12.8,47.5Z"/></svg>Tama Na</div>
+    <h1 id="head"></h1><p id="status"></p>
+  </div></div>
+  <main class="in">
+    <section id="setup" hidden style="padding-top:24px">
+      <ol>
+        <li>Find <b>Tama Na</b> <span id="where"></span> and turn it on.<br><button class="btn" onclick="App.openAccessibility()">Open accessibility settings</button></li>
+        <li>If it says "Restricted setting", open app info, tap the three dots at the top right, choose <b>Allow restricted settings</b>, then do step 1 again.<br><button class="btn q" onclick="App.openAppInfo()">Open app info</button></li>
+        <li>In app info, set <b>Battery</b> to <b>Unrestricted</b>, so your phone doesn't put Tama Na to sleep.</li>
+      </ol>
+    </section>
+    <div id="apps"></div>
+    <div class="links">
+      <a class="go" href="#how"><span class="name">How it works</span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
+      <a class="go" href="#note"><span><span class="name">Note to yourself</span><small id="noteNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
+      <a class="go" href="#help"><span class="name">Fix a problem</span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
+    </div>
+  </main>
+</div>
 
-<section id="stats"><h2>Today</h2>
-  <div class="today"><div><div class="num" id="feeds">0</div><span id="feedsL"></span></div><div><div class="num" id="swipes">0</div><span id="swipesL"></span></div></div>
-  <p id="week"></p></section>
+<div id="how" hidden>
+  <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1>How it works</h1></div></div>
+  <main class="in">
+    <p style="padding-top:20px">When you open one of these apps, Tama Na looks at which screen you're on. Then it does one of three things.</p>
+    <div class="case"><svg viewBox="0 0 72 120" role="img" aria-label="A chat, left alone"><rect class="ph" x="2" y="2" width="68" height="116" rx="12"/><rect class="a" x="12" y="18" width="34" height="13" rx="6"/><rect class="b" x="26" y="37" width="34" height="13" rx="6"/><rect class="a" x="12" y="56" width="26" height="13" rx="6"/><rect class="b" x="34" y="75" width="26" height="13" rx="6"/></svg><div><span class="name">Leaves it alone</span><span class="soft">Messages, stories, profiles and long videos.</span></div></div>
+    <div class="case"><svg viewBox="0 0 72 120" role="img" aria-label="One reel, held still"><rect class="ph" x="2" y="2" width="68" height="116" rx="12"/><rect class="b" x="11" y="14" width="50" height="78" rx="7"/><path class="pl" d="M31 44l14 9-14 9z"/><path class="st" d="M28 104h16"/></svg><div><span class="name">Holds it still</span><span class="soft">A reel a friend sent you. You can watch, like and reply, but not swipe to the next one.</span></div></div>
+    <div class="case"><svg viewBox="0 0 72 120" role="img" aria-label="A feed, closed"><rect class="ph" x="2" y="2" width="68" height="116" rx="12"/><rect class="a" x="11" y="12" width="50" height="24" rx="5"/><rect class="a" x="11" y="41" width="50" height="24" rx="5"/><rect class="cv" x="2" y="34" width="68" height="84" rx="12"/><circle class="dot" cx="36" cy="76" r="8"/></svg><div><span class="name">Takes you out</span><span class="soft">Anything that never ends. You go to your messages, or back where you were.</span></div></div>
 
-<h2>What gets stopped</h2>
-<p class="hint">Switching something off takes 10 minutes. Tap it again to cancel.</p>
-<div class="apps" id="apps"></div>
+    <h2>In each app</h2>
+    <dl>
+      <dt>Instagram</dt><dd>Home goes to your messages. The Home and Reels buttons don't open. Explore opens but doesn't scroll.</dd>
+      <dt>TikTok</dt><dd>For You and Friends go to your inbox.</dd>
+      <dt>YouTube</dt><dd>Only Shorts are blocked. Normal videos are never limited.</dd>
+      <dt>Facebook</dt><dd>Reels are blocked, on your wall too. The wall has its own switch, for when you still need announcements.</dd>
+      <dt>Phone browsers</dt><dd>The same feeds, opened as websites.</dd>
+    </dl>
 
-<h2>A note to yourself</h2>
-<p class="hint">Shows up in place of the feed. Be nice, or don't.</p>
-<textarea id="note" maxlength="140" aria-label="Note to yourself" placeholder="You have a quiz tomorrow."></textarea>
+    <h2>Switching off takes 10 minutes</h2>
+    <p class="soft">So it's a decision, not a reflex. Tap the switch again to cancel. Switching on is instant.</p>
 
-<h2>Something slipped through?</h2>
-<p class="hint">These apps change their layout often. Capture the screen that got past Tama Na and share it so the rule can be fixed. The report has positions and button names, not your messages or captions.</p>
-<div class="row"><button class="line" id="cap">Capture a screen</button><button class="line" id="share" hidden>Share the report</button></div>
-<p id="say" role="status"></p>
+    <h2>What it can see</h2>
+    <p class="soft">Android warns that Tama Na can read your screen, and that's true. It's how it tells a chat from a feed. It looks, decides and forgets.</p>
+    <p class="soft">It has no internet access, so it can't send anything anywhere. It knows when you touch the screen, but not where. In a browser it reads the web address, only to spot these four sites. In other apps it only sees the app's name.</p>
 
-<h2>Good to know</h2>
-<details><summary>What can Tama Na see?</summary><p>Which screen is open in these four apps. It checks the layout, decides, and forgets it. It has no internet permission, so nothing can leave your phone. In a phone browser it reads the web address, only to see if it is one of those four sites. In any other app, it only notices the app's name.</p></details>
-<details><summary>Why can't I scroll a reel someone sent me?</summary><p>You get the one they sent. Tapping, liking, replying and comments still work. Swiping to the next one doesn't.</p></details>
-<details><summary>How much battery does it use?</summary><p>It only works while one of these apps or a browser is open, mostly right after you touch the screen. It sleeps when the screen is off. <span id="work"></span></p></details>
-<details><summary>It keeps turning off</summary><p>Your phone is putting it to sleep. Open app info, tap Battery and choose Unrestricted.</p><button class="line" style="margin-top:12px;color:var(--ink)" onclick="App.openAppInfo()">Open app info</button></details>
-<details><summary>I need it off right now</summary><p>Turn it off in your phone's accessibility settings. That exit is always open on purpose, in case you're stuck or something breaks.</p></details>
-<details><summary>My bank app complains</summary><p>Some bank apps refuse to open while any accessibility service is on. Turn Tama Na off in accessibility settings, do your banking, then turn it back on.</p></details>
+    <h2>Battery</h2>
+    <p class="soft">It works hardest for about a second after you touch the screen in one of these apps. In other apps it mostly sleeps, and it stops when the screen is off.</p>
+    <p class="soft" id="work"></p>
+  </main>
+</div>
+
+<div id="note" hidden>
+  <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1>Note to yourself</h1></div></div>
+  <main class="in"><textarea id="text" maxlength="140" aria-label="Note to yourself" placeholder="You have a quiz tomorrow."></textarea>
+  <p class="soft" style="margin-top:12px">You'll see this when Tama Na covers a feed. It saves as you type.</p></main>
+</div>
+
+<div id="help" hidden>
+  <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1>Fix a problem</h1></div></div>
+  <main class="in">
+    <h2 style="margin-top:20px">A feed got through</h2>
+    <ol style="margin-top:12px">
+      <li>Tap <b>Capture a screen</b>.</li>
+      <li>Open the screen that got through and tap the yellow button.</li>
+      <li style="padding-bottom:0">Come back here and share the report.</li>
+    </ol>
+    <button class="btn" id="cap">Capture a screen</button> <button class="btn q" id="share" hidden>Share the report</button>
+    <p id="say" role="status"></p>
+    <p class="soft" style="margin-top:14px">The report has positions and button names, not your messages or captions.</p>
+
+    <h2>It keeps turning off</h2>
+    <p class="soft">Your phone is putting it to sleep. In app info, set Battery to Unrestricted.</p>
+    <button class="btn q" onclick="App.openAppInfo()">Open app info</button>
+
+    <h2>My bank app won't open</h2>
+    <p class="soft">Some bank apps refuse to run while an accessibility service is on. Turn Tama Na off, do your banking, then turn it back on.</p>
+
+    <h2>I need it off right now</h2>
+    <p class="soft">Accessibility settings turn it off with no wait. That way out is always open, on purpose.</p>
+    <button class="btn q" onclick="App.openAccessibility()">Open accessibility settings</button>
+  </main>
+</div>
 
 <script>
-var APPS=[["instagram","Instagram","Home takes you to your messages. Reels are gone and Explore can't scroll. Profiles stay."],
-["tiktok","TikTok","For You and Friends are gone. Inbox, profiles and videos sent to you stay."],
-["youtube","YouTube Shorts","Shorts are gone, unless someone sent you one. Normal videos are never limited."],
-["facebook","Facebook Reels","Reels are gone, on your wall too. One a friend sends you still plays."],
-["facebook_feed","Facebook wall","Covers the feed on Home. Leave this off if you still need group announcements."],
-["browser","Phone browsers","The same feeds opened in Chrome, Samsung Internet and others. Reads the web address to spot them."]];
-if(!window.App){var demo={enabled:!/setup/.test(location.hash),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
+var APPS=[["instagram","Instagram","Opens on your messages"],["tiktok","TikTok","Opens on your inbox"],["youtube","YouTube Shorts","Long videos stay"],
+["facebook","Facebook Reels","On your wall too"],["facebook_feed","Facebook wall","The feed on Home"],["browser","Phone browsers","The same feeds as websites"]];
+if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
-window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(){},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
+window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}
-function many(n,one,more){return n===1?one:more}
-$("apps").innerHTML=APPS.map(function(a){return'<label><span><b>'+a[1]+'</b><small>'+a[2]+'</small><em data-l="'+a[0]+'"></em></span><input type="checkbox" role="switch" aria-label="'+a[1]+'" data-a="'+a[0]+'"><i></i></label>'}).join("");
+function many(n,one,more){return n+" "+(n===1?one:more)}
+$("apps").innerHTML=APPS.map(function(a){return'<label class="sw"><span><span class="name">'+a[1]+'</span><small data-l="'+a[0]+'"></small></span><input type="checkbox" role="switch" aria-label="'+a[1]+'" data-a="'+a[0]+'"><i></i></label>'}).join("");
 $("apps").addEventListener("change",function(e){var a=e.target.dataset.a,s=JSON.parse(App.state());App.setApp(a,s.left[a]>0||!s.apps[a]);refresh()});
-$("note").addEventListener("input",function(){App.setNote(this.value)});
-$("cap").onclick=function(){$("say").textContent=App.startReport()?"Now go to the screen that slipped through and tap the yellow button.":"Turn Tama Na on in accessibility settings first."};
+$("text").addEventListener("input",function(){App.setNote(this.value)});
+$("cap").onclick=function(){$("say").textContent=App.startReport()?"Now open the screen that got through and tap the yellow button.":"Turn Tama Na on in accessibility settings first."};
 $("share").onclick=function(){App.shareReport()};
-function refresh(){var s=JSON.parse(App.state()),t=s.week[6],f=0,w=0,on=0;
-s.week.forEach(function(d){f+=d.feeds;w+=d.swipes});
-document.querySelectorAll("[data-a]").forEach(function(c){var a=c.dataset.a,l=s.left[a];c.checked=s.apps[a];on+=c.checked&&a!=="browser"&&a!=="facebook_feed";
-document.querySelector("[data-l="+a+"]").textContent=l>0?"Off in "+Math.floor(l/60000)+":"+String(Math.floor(l/1000)%60).padStart(2,"0")+". Tap to cancel.":""});
-$("setup").hidden=s.enabled;$("stats").hidden=!s.enabled;
+function page(){var p=location.hash.slice(1);if(!/^(how|note|help)$/.test(p))p="home";
+["home","how","note","help"].forEach(function(x){$(x).hidden=x!==p});scrollTo(0,0);refresh()}
+document.querySelectorAll(".back").forEach(function(b){b.onclick=function(){history.length>1?history.back():location.hash=""}});
+var timer;
+function refresh(){clearTimeout(timer);if(document.hidden)return;
+var s=JSON.parse(App.state()),t=s.week[6],on=0,pending=false;
+document.querySelectorAll("[data-a]").forEach(function(c){var a=c.dataset.a,l=s.left[a],x=document.querySelector("[data-l="+a+"]");c.checked=s.apps[a];on+=c.checked&&a!=="browser"&&a!=="facebook_feed";pending=pending||l>0;
+x.className=l>0?"wait":"";x.textContent=l>0?"Off in "+Math.floor(l/60000)+":"+String(Math.floor(l/1000)%60).padStart(2,"0")+". Tap to cancel.":APPS.filter(function(q){return q[0]===a})[0][2]});
+$("setup").hidden=s.enabled;$("apps").hidden=!s.enabled;
 $("where").textContent=s.samsung?"under Installed apps":"in the list";
-$("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":on?"On guard in "+on+many(on," app"," apps"):"On, but every app is switched off";
-$("feeds").textContent=t.feeds;$("swipes").textContent=t.swipes;
-$("feedsL").textContent=many(t.feeds,"feed stopped","feeds stopped");$("swipesL").textContent=many(t.swipes,"swipe blocked","swipes blocked");
-$("week").textContent="Last 7 days: "+f+many(f," feed"," feeds")+" stopped, "+w+many(w," swipe"," swipes")+" blocked.";
-$("work").textContent=s.checks?"So far today it has checked the screen "+s.checks.toLocaleString()+many(s.checks," time"," times")+", "+(s.busy<60000?Math.max(1,Math.round(s.busy/1000))+" seconds":Math.round(s.busy/60000)+" minutes")+" in all.":"No checks yet today.";
-if(document.activeElement!==$("note"))$("note").value=s.note;$("share").hidden=!(s.report||s.error);if(s.error&&!$("say").textContent)$("say").textContent="Tama Na hit an error. Tap Share the report to pass it on."}
-refresh();setInterval(refresh,1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
+$("head").textContent=!s.enabled?"Three steps and you're set.":!on?"Everything is switched off.":t.feeds+t.swipes===0?"Nothing to stop yet today.":"Stopped "+many(t.feeds,"feed","feeds")+" and "+many(t.swipes,"swipe","swipes")+" today.";
+$("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":on?"On guard in "+many(on,"app","apps"):"Switch one on below.";
+$("work").textContent=s.checks?"So far today: "+many(s.checks,"check","checks")+", "+(s.busy<60000?many(Math.max(1,Math.round(s.busy/1000)),"second","seconds"):many(Math.round(s.busy/60000),"minute","minutes"))+" of work in all.":"No checks yet today.";
+$("noteNow").textContent=s.note;$("noteNow").hidden=!s.note;
+if(document.activeElement!==$("text"))$("text").value=s.note;
+$("share").hidden=!(s.report||s.error);if(s.error&&!$("say").textContent)$("say").textContent="Tama Na hit an error. Tap Share the report to pass it on.";
+timer=setTimeout(refresh,pending?1000:5000)}
+addEventListener("hashchange",page);document.addEventListener("visibilitychange",refresh);page();
 </script></body></html>
