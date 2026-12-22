@@ -2,6 +2,9 @@ package ph.tamana.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Path;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -53,6 +56,18 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private int jumps, rewinds, firstPage = -1;
     private View grab;
 
+    // Pace. The screen rarely changes unless someone touches it, so be quick after a touch and lazy otherwise.
+    private static final long AWAKE = 1500, BURST = 1100;
+    private volatile long lastTouch = -100000, burstUntil;
+    private volatile boolean touchSeen, full = true, bursting;
+    private volatile String place = "", front, frontPkg = "";
+    private Point size = new Point();
+    private android.os.PowerManager power;
+    private int checks; private long busy;
+    private final BroadcastReceiver wake = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { poke(200); }
+    };
+
     @Override protected void onServiceConnected() {
         store = new Store(this);
         shield = new Shield(this, this);
@@ -60,6 +75,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
         scanner = new Handler(thread.getLooper());
         fastThread = new HandlerThread("probe"); fastThread.start();
         fast = new Handler(fastThread.getLooper());
+        shield.watch(true);
+        power = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(wake, f);
         live = this;
         poke(0);
     }
@@ -70,6 +90,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     @Override public void onDestroy() { stopAll(); super.onDestroy(); }
 
     private void stopAll() {
+        if (live != null) try { unregisterReceiver(wake); } catch (RuntimeException ignored) { }
         live = null;
         if (scanner != null) scanner.removeCallbacksAndMessages(null);
         if (thread != null) thread.quitSafely();
@@ -81,7 +102,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (scanner == null || e.getPackageName() == null) return;
+        if (scanner == null) return;
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { poke(250); return; }
+        if (e.getPackageName() == null) return;
         String pkg = e.getPackageName().toString();
         String app = Rules.appFor(pkg);
         int type = e.getEventType();
@@ -93,11 +116,58 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 lastPkg = pkg;
             }
         }
-        if (app == null && !shielded && guard == null) return;   // Any other app: look no further.
-        if (app != null && !shielded && Rules.players(app).length > 0) probeSoon(app, pkg);
+        if (app == null && !full) return;   // Any other app: look no further.
+        boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        if (app != null && !shielded && (opened || !touchSeen) && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) pageTurned(e);
         // A new screen gets a fast look. Constant small changes, like a playing video, get a slower one.
-        poke(type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ? QUICK : rest);
+        poke(opened ? QUICK : pace());
+    }
+
+    private long pace() {
+        if (!touchSeen) return rest;
+        if (SystemClock.uptimeMillis() - lastTouch < AWAKE) return Math.min(rest, 400);
+        if (place.equals("normal video")) return 2500;
+        return place.equals("story") ? 1500 : 1000;
+    }
+
+    @Override public void touched() {
+        lastTouch = SystemClock.uptimeMillis();
+        touchSeen = true;
+        poke(GAP);
+        String app = front;
+        if (shielded || app == null || Rules.players(app).length == 0) return;
+        burstUntil = lastTouch + BURST;
+        if (bursting) return;
+        bursting = true;
+        fast.post(burst);
+    }
+
+    /** For about a second after a touch, look for a reel player many times a second. Then stop completely. */
+    private final Runnable burst = new Runnable() {
+        @Override public void run() {
+            String app = Rules.appFor(frontPkg);
+            if (live == null || shielded || app == null || SystemClock.uptimeMillis() > burstUntil) { bursting = false; return; }
+            try { probe(app, frontPkg); } catch (RuntimeException e) { fail(e); }
+            fast.postDelayed(this, 35);
+        }
+    };
+
+    /** In any other app, ask Android to stop sending us screen changes at all. */
+    private void setFull(final boolean on) {
+        if (on == full) return;
+        full = on;
+        android.accessibilityservice.AccessibilityServiceInfo i = getServiceInfo();
+        if (i != null) {
+            i.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                    | (on ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED : 0);
+            setServiceInfo(i);
+        }
+        ui.post(new Runnable() { @Override public void run() { if (live != null) shield.watch(full); } });
+    }
+
+    private boolean active(String app) {
+        return store.on(app) || Rules.FB.equals(app) && store.on(Store.WALL);
     }
 
     private synchronized void probeSoon(final String app, final String pkg) {
@@ -118,27 +188,37 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (shielded || !store.on(app)) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
-        Point size = new Point();
-        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(size);
+        Point size = this.size;
+        if (size.y == 0) return;
+        boolean ig = Rules.IG.equals(app);
         for (String id : Rules.players(app)) {
             List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id);
             if (hits == null) continue;
             for (AccessibilityNodeInfo n : hits) {
                 final Rect r = new Rect(); n.getBoundsInScreen(r);
-                if (!n.isVisibleToUser() || r.height() < size.y / 2 || r.width() < size.x * 0.6f || r.left > size.x * 0.4f || r.right < size.x * 0.6f) continue;
+                // Instagram grows the player from the chat bubble, so catch it while it is still small.
+                if (!n.isVisibleToUser() || r.height() < size.y * (ig ? 0.2f : 0.5f) || !ig && ( r.width() < size.x * 0.6f || r.left > size.x * 0.4f || r.right < size.x * 0.6f)) continue;
                 if (muted || shielded) return;
                 hitAt = SystemClock.uptimeMillis();
-                shieldTop = Math.max(0, r.top); shieldBottom = Math.min(size.y, r.bottom);
+                int low = size.y - (size.y > size.x ? bar("navigation_bar_height") : 0), high = size.y > size.x ? bar("status_bar_height") : 0;
+                shieldTop = ig ? high : Math.max(high, r.top); shieldBottom = ig ? low : Math.min(low, r.bottom);
                 shielded = true;
                 final int top = shieldTop, bottom = shieldBottom;
                 ui.post(new Runnable() { @Override public void run() {
-                    if (live != null && shielded) shield.show(Rules.Kind.LOCK, top, bottom, "Tama na.", "Just this one", null, true);
+                    if (live == null || !shielded) return;
+                    shield.show(Rules.Kind.LOCK, top, bottom, "Tama na.", "Just this one", null, true);
+                    shield.cancelTouch();
                 } });
                 poke(0);
                 return;
             }
         }
         muted = false;   // No player on screen, so the next one counts again.
+    }
+
+    private int bar(String name) {
+        int id = getResources().getIdentifier(name, "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private void setGuard(final int[] r) {
@@ -183,9 +263,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private final Runnable scan = new Runnable() {
         @Override public void run() {
             long start = scanStart = SystemClock.uptimeMillis();
+            if (!power.isInteractive()) { clear(); return; }   // Screen off: rest until it comes back on.
             try { look(); } catch (RuntimeException e) { fail(e); setGuard(null); clear(); }
             // Spend at most about a fifth of the time looking, so the battery survives.
-            rest = Math.max(GAP, Math.min(700, (SystemClock.uptimeMillis() - start) * 4));
+            long took = SystemClock.uptimeMillis() - start;
+            rest = Math.max(GAP, Math.min(700, took * 4));
+            checks++; busy += took;
+            if (checks >= 25) { store.worked(checks, busy); checks = 0; busy = 0; }
         }
     };
 
@@ -207,8 +291,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private void look() {
         Rules.Screen s = read();
-        if (s == null || !store.on(s.app)) { setGuard(null); clear(); return; }
-        if (Rules.WEB.equals(s.app) && !store.on(Rules.siteFor(s.url))) { clear(); return; }
+        // Between two screens there is briefly no window to read. Don't drop a lock that only just went up.
+        if (s == null && front == null && shielded && SystemClock.uptimeMillis() - hitAt < 800) { poke(60); return; }
+        if (s == null || !active(s.app)) { setGuard(null); clear(); return; }
+        if (Rules.WEB.equals(s.app) && !active(Rules.siteFor(s.url))) { clear(); return; }
 
         if (Rules.YT.equals(s.app)) {
             // Being sent a Short is fine. The pass ends as soon as that Short is closed.
@@ -216,6 +302,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
         s.canGoBack = ytSeen;
+        s.wallBlocked = store.on(Store.WALL); s.reelsBlocked = store.on(Rules.FB);
         final Rules.Decision d = Rules.decide(s);
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
@@ -231,10 +318,12 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
                 || d.why.equals("home feed") || d.why.equals("single post") || d.why.equals("Reels tab"))) from = d.why;
-        now = d;
+        // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
+        if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); }
+        now = d; place = d.why;
         shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.bottom;
         setGuard(d.guard);
-        if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(Math.max(IDLE, rest * 2)); return; }
+        if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(touchSeen ? 5000 : Math.max(IDLE, rest * 2)); return; }
 
         long t = SystemClock.uptimeMillis();
         String why = s.app + d.why;
@@ -267,7 +356,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             lastRewind = t; rewinds++;
             ((AccessibilityNodeInfo) d.rewind.ref).performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         }
-        poke(leaving ? FADE + 10 : HEARTBEAT);
+        poke(leaving ? FADE + 10 : touchSeen && t - lastTouch > AWAKE && t - whySince > AWAKE ? 3000 : HEARTBEAT);
     }
 
     private String line(String app, Rules.Decision d) {
@@ -310,8 +399,14 @@ public final class GuardService extends AccessibilityService implements Shield.H
             } else if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isFocused()) root = w.getRoot();
         }
         if (all.isEmpty()) root = getRootInActiveWindow();
-        if (root == null || root.getPackageName() == null) return null;
+        if (root == null || root.getPackageName() == null) {
+            if (full && front != null) poke(400);   // Between two screens. Look again shortly.
+            front = null;
+            return null;
+        }
         String pkg = root.getPackageName().toString(), app = Rules.appFor(pkg);
+        front = app; frontPkg = pkg;
+        setFull(app != null);
         if (app == null) return null;
         int barBottom = 0;
         if (Rules.WEB.equals(app)) {
@@ -333,8 +428,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         Rules.Screen s = new Rules.Screen();
         s.url = address; s.barBottom = barBottom;
         s.app = app; s.activity = activity; s.shielded = shielded; s.shieldTop = shieldTop; s.shieldBottom = shieldBottom; s.from = from; s.guard = guard; s.keyboardTop = keyboard;
-        Point size = new Point();
-        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(size);
+        Point now = new Point();
+        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(now);
+        size = now;
         s.w = size.x; s.h = size.y;
 
         ArrayList<AccessibilityNodeInfo> queue = new ArrayList<AccessibilityNodeInfo>();
@@ -342,6 +438,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         queue.add(root); made.add(node(root, null));
         for (int i = 0; i < queue.size() && queue.size() < 1400; i++) {
             AccessibilityNodeInfo n = queue.get(i);
+            Rules.Node m = made.get(i);
+            // Pages parked off to the side can be big. Nothing in them matters.
+            if (m.w() > 0 && m.h() > 0 && (m.r <= 0 || m.l >= s.w || m.b <= 0 || m.t >= s.h)) continue;
             for (int c = 0; c < n.getChildCount(); c++) {
                 AccessibilityNodeInfo kid = n.getChild(c);
                 if (kid == null) continue;

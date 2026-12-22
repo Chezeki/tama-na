@@ -27,6 +27,7 @@ final class Shield {
         void swipeBlocked();
         void guardTapped();
         void moveRow(boolean forward);
+        void touched();
         void touch(float x, float y, float toX, float toY, long ms);
     }
 
@@ -69,10 +70,41 @@ final class Shield {
     void clearAll() {
         View old = view; view = null; kind = Rules.Kind.ALLOW; look = "";
         if (old != null) drop(old);
-        guard(null); strip(0, 0, false);
+        guard(null); strip(0, 0, false); watch(false);
     }
 
     private void drop(View v) { try { wm.removeView(v); } catch (RuntimeException ignored) { } }
+
+    private View watcher;
+
+    /** One invisible pixel that hears that a touch happened somewhere, but not where or on what. */
+    void watch(boolean on) {
+        if (on == (watcher != null)) return;
+        if (!on) { drop(watcher); watcher = null; return; }
+        View v = new View(svc) {
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) host.touched();
+                return false;
+            }
+        };
+        WindowManager.LayoutParams p = params(1, 1, 0, 0);
+        p.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        try { wm.addView(v, p); watcher = v; } catch (RuntimeException ignored) { }
+    }
+
+    /**
+     * A finger that was already moving when the lock went up still belongs to the app below.
+     * Android drops it as soon as we send a touch of our own, so tap our own lock, which ignores that tap.
+     */
+    void cancelTouch() {
+        if (!(view instanceof Lock)) return;
+        final Lock v = (Lock) view;
+        final float gx = 24 * dp, gy = wantTop + wantHeight / 2f;
+        v.ghostX = gx; v.ghostY = gy; v.ghostUntil = SystemClock.uptimeMillis() + 400;
+        v.post(new Runnable() { @Override public void run() {
+            v.postDelayed(new Runnable() { @Override public void run() { if (view == v) host.touch(gx, gy, gx, gy, 20); } }, 40);
+        } });
+    }
 
     private Lock strip;
     private int stripTop, stripBottom;
@@ -253,7 +285,8 @@ final class Shield {
         private final String line;
         private final int slop;
         private final boolean sideways;
-        boolean rowMoves;
+        boolean rowMoves, ghost;
+        float ghostX, ghostY; long ghostUntil;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
             own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -269,6 +302,9 @@ final class Shield {
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
+                ghost = SystemClock.uptimeMillis() < ghostUntil && Math.abs(e.getRawX() - ghostX) < 4 && Math.abs(e.getRawY() - ghostY) < 4;
+            if (ghost) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     x = e.getRawX(); y = e.getRawY(); at = e.getEventTime(); moved = many = across = false; break;

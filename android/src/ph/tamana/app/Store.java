@@ -17,12 +17,14 @@ final class Store {
     static final long WAIT = 10 * 60 * 1000;
 
     /** Turning on is instant. Turning off takes ten minutes, so it has to be a decision and not a reflex. */
+    static final String WALL = "facebook_feed";   // Off until someone asks for it: walls also carry announcements.
+
     boolean on(String app) {
         long off = p.getLong("off_" + app, 0);
-        return p.getBoolean("on_" + app, true) && (off == 0 || System.currentTimeMillis() < off);
+        return p.getBoolean("on_" + app, !WALL.equals(app)) && (off == 0 || System.currentTimeMillis() < off);
     }
     void setOn(String app, boolean v) {
-        if (v) p.edit().remove("off_" + app).remove("on_" + app).apply();
+        if (v) p.edit().remove("off_" + app).putBoolean("on_" + app, true).apply();
         else if (on(app) && p.getLong("off_" + app, 0) == 0) p.edit().putLong("off_" + app, System.currentTimeMillis() + WAIT).apply();
     }
     /** Milliseconds until it switches off, or 0 when nothing is pending. */
@@ -48,6 +50,14 @@ final class Store {
         String k = what + "_" + day(0);
         p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
     }
+
+    /** How hard we worked today: number of checks, and milliseconds spent on them. */
+    synchronized void worked(int checks, long ms) {
+        String d = day(0);
+        p.edit().putInt("checks_" + d, p.getInt("checks_" + d, 0) + checks).putLong("ms_" + d, p.getLong("ms_" + d, 0) + ms).apply();
+    }
+    int checks() { return p.getInt("checks_" + day(0), 0); }
+    long busyMs() { return p.getLong("ms_" + day(0), 0); }
 
     /** Last seven days, oldest first. */
     JSONArray week() throws Exception {

@@ -80,6 +80,7 @@ details p{margin-top:8px}
 <h2>Good to know</h2>
 <details><summary>What can Tama Na see?</summary><p>Which screen is open in these four apps. It checks the layout, decides, and forgets it. It has no internet permission, so nothing can leave your phone. In a phone browser it reads the web address, only to see if it is one of those four sites. In any other app, it only notices the app's name.</p></details>
 <details><summary>Why can't I scroll a reel someone sent me?</summary><p>You get the one they sent. Tapping, liking, replying and comments still work. Swiping to the next one doesn't.</p></details>
+<details><summary>How much battery does it use?</summary><p>It only works while one of these apps or a browser is open, mostly right after you touch the screen. It sleeps when the screen is off. <span id="work"></span></p></details>
 <details><summary>It keeps turning off</summary><p>Your phone is putting it to sleep. Open app info, tap Battery and choose Unrestricted.</p><button class="line" style="margin-top:12px;color:var(--ink)" onclick="App.openAppInfo()">Open app info</button></details>
 <details><summary>I need it off right now</summary><p>Turn it off in your phone's accessibility settings. That exit is always open on purpose, in case you're stuck or something breaks.</p></details>
 <details><summary>My bank app complains</summary><p>Some bank apps refuse to open while any accessibility service is on. Turn Tama Na off in accessibility settings, do your banking, then turn it back on.</p></details>
@@ -88,9 +89,10 @@ details p{margin-top:8px}
 var APPS=[["instagram","Instagram","Feed and Reels are gone, Explore can't scroll. Messages and stories stay."],
 ["tiktok","TikTok","For You and Friends are gone. Inbox, profiles and videos sent to you stay."],
 ["youtube","YouTube Shorts","Shorts are gone, unless someone sent you one. Normal videos are never limited."],
-["facebook","Facebook","Feed and Reels are gone. Stories, groups and Marketplace stay."],
+["facebook","Facebook Reels","Reels are gone. One you open from your wall plays on its own."],
+["facebook_feed","Facebook wall","Covers the feed on Home. Leave this off if you still need group announcements."],
 ["browser","Phone browsers","The same feeds opened in Chrome, Samsung Internet and others. Reads the web address to spot them."]];
-if(!window.App){var demo={enabled:!/setup/.test(location.hash),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:false,browser:true},left:{},note:"",report:false,
+if(!window.App){var demo={enabled:!/setup/.test(location.hash),running:true,samsung:true,apps:{instagram:true,tiktok:true,youtube:true,facebook:true,facebook_feed:false,browser:true},checks:1240,busy:38000,left:{},note:"",report:false,
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
 window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(){},openAccessibility:function(){},openAppInfo:function(){},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}
@@ -102,7 +104,7 @@ $("cap").onclick=function(){$("say").textContent=App.startReport()?"Now go to th
 $("share").onclick=function(){App.shareReport()};
 function refresh(){var s=JSON.parse(App.state()),t=s.week[6],f=0,w=0,on=0;
 s.week.forEach(function(d){f+=d.feeds;w+=d.swipes});
-document.querySelectorAll("[data-a]").forEach(function(c){var a=c.dataset.a,l=s.left[a];c.checked=s.apps[a];on+=c.checked&&a!=="browser";
+document.querySelectorAll("[data-a]").forEach(function(c){var a=c.dataset.a,l=s.left[a];c.checked=s.apps[a];on+=c.checked&&a!=="browser"&&a!=="facebook_feed";
 document.querySelector("[data-l="+a+"]").textContent=l>0?"Off in "+Math.floor(l/60000)+":"+String(Math.floor(l/1000)%60).padStart(2,"0")+". Tap to cancel.":""});
 $("setup").hidden=s.enabled;$("stats").hidden=!s.enabled;
 $("where").textContent=s.samsung?"under Installed apps":"in the list";
@@ -110,6 +112,7 @@ $("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this 
 $("feeds").textContent=t.feeds;$("swipes").textContent=t.swipes;
 $("feedsL").textContent=many(t.feeds,"feed stopped","feeds stopped");$("swipesL").textContent=many(t.swipes,"swipe blocked","swipes blocked");
 $("week").textContent="Last 7 days: "+f+many(f," feed"," feeds")+" stopped, "+w+many(w," swipe"," swipes")+" blocked.";
+$("work").textContent=s.checks?"So far today it has checked the screen "+s.checks.toLocaleString()+many(s.checks," time"," times")+", "+(s.busy<60000?Math.max(1,Math.round(s.busy/1000))+" seconds":Math.round(s.busy/60000)+" minutes")+" in all.":"No checks yet today.";
 if(document.activeElement!==$("note"))$("note").value=s.note;$("share").hidden=!(s.report||s.error);if(s.error&&!$("say").textContent)$("say").textContent="Tama Na hit an error. Tap Share the report to pass it on."}
 refresh();setInterval(refresh,1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
 </script></body></html>

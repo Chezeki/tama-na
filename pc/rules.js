@@ -23,7 +23,7 @@ function tamanaRoute(host, path, query) {
     return { app: "tiktok", mode: "free" };
   }
   if (/facebook\.com$/.test(host)) {
-    if (p === "/" || p === "/home.php") return { app: "facebook", mode: "feed", stories: true, messages: "/messages/t/" };
+    if (p === "/" || p === "/home.php") return { app: "facebook", key: "facebook_feed", mode: "feed", stories: true, messages: "/messages/t/" };
     if ((m = p.match(/^\/reel\/(\d+)/))) return { app: "facebook", mode: "lock", item: m[1] };
     if (/^\/(reel|reels|video)$/.test(p) || p === "/watch" && !/[?&]v=/.test(query || "")) return { app: "facebook", mode: "feed", messages: "/messages/t/" };
     return { app: "facebook", mode: "free" };

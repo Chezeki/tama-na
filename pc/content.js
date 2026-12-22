@@ -9,7 +9,7 @@
   let host, card, toastTimer, lastSwipe = 0;
 
   // true or missing: on. false: off. A number: on until that time.
-  const isOn = app => { const v = settings.apps[app]; return typeof v === "number" ? Date.now() < v : v !== false; };
+  const isOn = app => { const v = settings.apps[app]; if (v === undefined) return app !== "facebook_feed"; return typeof v === "number" ? Date.now() < v : v !== false; };
   const day = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   function count(what) {
     chrome.storage.local.get("days", ({ days = {} }) => {
@@ -91,11 +91,11 @@
     if (!ready) return;
     if (!host) build();
     if (!host.isConnected) root.appendChild(host);
-    const url = location.pathname + location.search + isOn(tamanaRoute(location.hostname, "/", "").app);
+    const url = location.pathname + location.search + isOn(tamanaRoute(location.hostname, "/", "").app) + isOn("facebook_feed");
     if (url !== seen) {
       seen = url;
       const next = tamanaRoute(location.hostname, location.pathname, location.search);
-      if (!isOn(next.app)) { route = { app: next.app, mode: "free" }; item = null; moved = false; }
+      if (!isOn(next.key || next.app)) { route = { app: next.app, mode: "free" }; item = null; moved = false; }
       else if (next.go) { count("feeds"); location.replace(next.go); return; }
       else {
         // The next reel started by itself: that is a feed again.

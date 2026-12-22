@@ -1,5 +1,12 @@
 # Changes
 
+## 1.5
+
+- Reels from a chat lock while they are still opening, and a finger already swiping is let go
+- Much less work in the background: asleep in other apps and when the screen is off, quick only right after a touch
+- Facebook has two switches: Reels, and the wall. The wall is left alone unless you switch it on
+- "Good to know" shows how much checking Tama Na did today
+
 ## 1.4
 
 - Dragging the page from the stories row or top part no longer scrolls the feed, on Facebook and Instagram

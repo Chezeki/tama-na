@@ -100,6 +100,8 @@ public final class Rules {
         public String url = "";
         /** YouTube only: we already saw a normal YouTube page, so Back leads somewhere sensible. */
         public boolean canGoBack;
+        /** Facebook has two switches: the wall and the reels. */
+        public boolean wallBlocked = true, reelsBlocked = true;
         public int barBottom;
         public List<Node> nodes = new ArrayList<Node>();
     }
@@ -164,7 +166,7 @@ public final class Rules {
         Node n = null;
         if (IG.equals(s.app)) n = id("clips_tab");
         else if (YT.equals(s.app)) n = bottomTab("Shorts");
-        else if (FB.equals(s.app))
+        else if (FB.equals(s.app) && s.reelsBlocked)
             for (Node x : s.nodes)
                 if (onScreen(x) && x.desc.startsWith("Reels") && TAB.matcher(x.desc.trim()).find()) { n = x; break; }
         if (n == null || isSelected(n) || n.w() > s.w * 0.4 || n.h() > s.h * 0.12 || s.keyboardTop < n.b) return null;
@@ -305,16 +307,18 @@ public final class Rules {
             int areaBottom = navAtTop ? s.h : tabsTop;
             String name = current.desc.toLowerCase(Locale.ROOT);
             if (current == home || name.startsWith("home")) {
+                if (!s.wallBlocked) return allow("Facebook wall");
                 int tray = trayBottom();
                 Decision d = cover("Facebook feed", Math.max(areaTop, tray), areaBottom, null);
                 if (tray <= 0) d.rewind = bigList(); else hold(d, areaTop);
                 return d;
             }
+            if (!s.reelsBlocked) return allow("other tab");
             if (name.startsWith("reels") || name.startsWith("video") || name.startsWith("watch"))
                 return leave("Facebook Reels", areaTop, areaBottom, home, null);
             return allow("other tab");
         }
-        if (facebookReel()) return lock("single Facebook reel", 0, s.h);
+        if (s.reelsBlocked && facebookReel()) return lock("single Facebook reel", 0, s.h);
         return allow("nothing to block");
     }
 
@@ -345,8 +349,10 @@ public final class Rules {
             feed = p.matches("(/[a-z]{2}(-[A-Za-z]{2})?)?/(foryou|following|friends|explore|live|shortdrama)") || p.matches("/[a-z]{2}(-[A-Za-z]{2})?");
             single = p.matches("/@[^/]+/(video|photo)/.+");
         } else {
-            feed = p.matches("/(reel|reels|home\\.php)");
-            single = p.startsWith("/reel/");
+            boolean reels = p.matches("/(reel|reels)");
+            feed = reels ? s.reelsBlocked : p.equals("/home.php") && s.wallBlocked;
+            single = p.startsWith("/reel/") && s.reelsBlocked;
+            unsure = unsure && s.wallBlocked;
         }
         // Some browsers show only "instagram.com". Look for feed buttons so sign-in pages are left alone.
         if (unsure) feed = looksLikeFeed();

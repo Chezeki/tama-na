@@ -66,6 +66,10 @@ public class RulesTest {
         for (Node x : s.nodes) if (x.t >= 450) x.visible = false; s.shielded = true; s.shieldTop = d.stripTop; s.shieldBottom = d.bottom; d = Rules.decide(s); check("still finds stories under the hold", d.top == 1300 && d.stripTop == 450);
         screen("instagram"); igTabs("feed_tab"); add("main_feed_action_bar", 0, 100, 1440, 300); tray(300, 720); d = Rules.decide(s); check("IG home held from its top bar", d.stripTop == 100 && d.row != null);
         screen("youtube"); s.canGoBack = true; desc("Home", 0, 2800, 288, 2990); add("reel_recycler", 0, 0, 1440, 2800); check("Short from a thumbnail goes back", Rules.decide(s).backFirst);
+        screen("facebook"); s.wallBlocked = false; fb(0); tray(700, 1300); d = is("FB wall allowed", Kind.ALLOW, "Facebook wall"); check("Reels button still blocked", d.guard != null);
+        screen("facebook"); s.wallBlocked = false; fb(1); is("FB Reels tab, wall allowed", Kind.COVER, "Facebook Reels");
+        screen("facebook"); s.reelsBlocked = false; fb(1); d = is("FB Reels allowed, wall blocked", Kind.ALLOW, null); screen("facebook"); s.reelsBlocked = false; fb(0); d = is("FB wall blocked, Reels allowed", Kind.COVER, "Facebook feed"); check("Reels button free", d.guard == null);
+        screen("browser"); s.wallBlocked = false; s.url = "facebook.com/home.php"; is("web: wall allowed", Kind.ALLOW, null); s.url = "facebook.com/reel/"; is("web: reels still blocked", Kind.COVER, null);
         screen("instagram"); igTabs("clips_tab"); check("no stop once Reels is open", Rules.decide(s).guard == null);
         screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); check("no stop inside a chat", Rules.decide(s).guard == null);
         screen("youtube"); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); check("Shorts button blocked", Rules.decide(s).guard != null && Rules.decide(s).kind == Kind.ALLOW);
