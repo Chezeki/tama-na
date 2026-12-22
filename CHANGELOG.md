@@ -1,5 +1,12 @@
 # Changes
 
+## 1.4
+
+- Dragging the page from the stories row or top part no longer scrolls the feed, on Facebook and Instagram
+- Leaving a feed is now one smooth fade
+- A Short opened from a thumbnail takes you back where you were, not to YouTube's home page
+- The PC version is the same as 1.2
+
 ## 1.3
 
 - A reel from a chat locks right away, so the first swipe shouldn't get through

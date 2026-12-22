@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -25,6 +26,7 @@ final class Shield {
         void leaveApp();
         void swipeBlocked();
         void guardTapped();
+        void moveRow(boolean forward);
         void touch(float x, float y, float toX, float toY, long ms);
     }
 
@@ -41,6 +43,7 @@ final class Shield {
     private Rules.Kind kind = Rules.Kind.ALLOW;
     private int wantTop, wantHeight;
     private String look = "";
+    private long shownAt;
 
     Shield(AccessibilityService s, Host h) {
         svc = s; host = h;
@@ -48,10 +51,52 @@ final class Shield {
         dp = s.getResources().getDisplayMetrics().density;
     }
 
+    /** Covers fade away. Locks were never visible, so they just go. */
     void hide() {
-        kind = Rules.Kind.ALLOW; look = "";
-        ui.removeCallbacks(touchable);
-        if (view != null) { try { wm.removeView(view); } catch (RuntimeException ignored) { } view = null; }
+        final View old = view; final WindowManager.LayoutParams p = lp; final boolean fade = kind == Rules.Kind.COVER;
+        kind = Rules.Kind.ALLOW; look = ""; view = null;
+        if (old == null) return;
+        if (!fade) { drop(old); return; }
+        p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(old, p); } catch (RuntimeException ignored) { }
+        // Stay at least a moment, or a quick exit turns into a flicker.
+        long wait = Math.max(0, 320 - (SystemClock.uptimeMillis() - shownAt));
+        old.animate().alpha(0f).setStartDelay(wait).setDuration(200).start();
+        ui.postDelayed(new Runnable() { @Override public void run() { drop(old); } }, wait + 230);
+    }
+
+    /** Everything off, right now. */
+    void clearAll() {
+        View old = view; view = null; kind = Rules.Kind.ALLOW; look = "";
+        if (old != null) drop(old);
+        guard(null); strip(0, 0, false);
+    }
+
+    private void drop(View v) { try { wm.removeView(v); } catch (RuntimeException ignored) { } }
+
+    private Lock strip;
+    private int stripTop, stripBottom;
+
+    /** Holds the page still above the cover. */
+    void strip(int top, int bottom, boolean rowMoves) {
+        boolean want = top > 0 && bottom > top;
+        if (strip != null && want) {
+            strip.rowMoves = rowMoves;
+            if (top == stripTop && bottom == stripBottom) return;
+        }
+        if (strip != null) { drop(strip); strip = null; }
+        if (!want) return;
+        stripTop = top; stripBottom = bottom;
+        final Lock v = new Lock(svc, "No scrolling here", true);
+        v.rowMoves = rowMoves;
+        v.own = params(WindowManager.LayoutParams.MATCH_PARENT, bottom - top, 0, top);
+        try { wm.addView(v, v.own); strip = v; } catch (RuntimeException e) { return; }
+        final int want0 = top;
+        v.post(new Runnable() { @Override public void run() {
+            if (strip != v) return;
+            int[] at = new int[2]; v.getLocationOnScreen(at);
+            if (at[1] != want0 && Math.abs(want0 - at[1]) < 400) { v.own.y += want0 - at[1]; try { wm.updateViewLayout(v, v.own); } catch (RuntimeException ignored) { } }
+        } });
     }
 
     private View gate;
@@ -105,12 +150,17 @@ final class Shield {
             }
             return;
         }
-        hide();
-        kind = k; look = l; wantTop = top; wantHeight = height;
+        final View under = view;
+        if (under != null && kind == Rules.Kind.COVER && k == Rules.Kind.COVER) {
+            view = null;
+            ui.postDelayed(new Runnable() { @Override public void run() { drop(under); } }, 260);
+        } else hide();
+        kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
         lp = params(WindowManager.LayoutParams.MATCH_PARENT, height, 0, top);
+        if (view instanceof Lock) ((Lock) view).own = lp;
         // Ease in. A hard cut to a dark screen feels like a jumpscare.
-        if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(220).start(); }
+        if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(title.isEmpty() ? 120 : 220).start(); }
         try { wm.addView(view, lp); view.post(settle); } catch (RuntimeException e) { view = null; kind = Rules.Kind.ALLOW; look = ""; }
     }
 
@@ -127,21 +177,13 @@ final class Shield {
 
     private void update() { try { if (view != null) wm.updateViewLayout(view, lp); } catch (RuntimeException ignored) { } }
 
-    private final Runnable touchable = new Runnable() {
-        @Override public void run() {
-            if (view == null) return;
-            lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-            update();
-        }
-    };
-
     /** Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath. */
-    private void pass(final float x, final float y, final float toX, final float toY, final long ms) {
-        lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        update();
+    private void pass(final Lock v, final float x, final float y, final float toX, final float toY, final long ms) {
+        v.own.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { return; }
         ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, 60);
-        ui.removeCallbacks(touchable);
-        ui.postDelayed(touchable, 60 + ms + 140);
+        v.removeCallbacks(v.back);
+        v.postDelayed(v.back, 60 + ms + 140);
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -154,6 +196,10 @@ final class Shield {
         box.setBackgroundColor(INK);
         box.setPadding(px(32), px(12), px(32), px(12));
         box.setClickable(true);
+        if (title.isEmpty()) {   // The curtain: just the mark, while we change pages behind it.
+            box.addView(new Mark(svc), new LinearLayout.LayoutParams(px(44), px(62)));
+            return box;
+        }
         if (!small) {
             LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(px(76), px(108));
             m.bottomMargin = px(24);
@@ -207,6 +253,12 @@ final class Shield {
         private final String line;
         private final int slop;
         private final boolean sideways;
+        boolean rowMoves;
+        WindowManager.LayoutParams own;
+        final Runnable back = new Runnable() { @Override public void run() {
+            own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            try { wm.updateViewLayout(Lock.this, own); } catch (RuntimeException ignored) { }
+        } };
         private float x, y; private long at, until; private boolean moved, many, across;
 
         Lock(Context c, String line, boolean sideways) {
@@ -225,7 +277,7 @@ final class Shield {
                     if (!moved && Math.hypot(e.getRawX() - x, e.getRawY() - y) > slop) {
                         moved = true;
                         across = sideways && Math.abs(e.getRawX() - x) > 1.5f * Math.abs(e.getRawY() - y);
-                        if (across) break;
+                        if (across) { if (rowMoves) host.moveRow(e.getRawX() < x); break; }
                         until = System.currentTimeMillis() + 1300;
                         host.swipeBlocked(); invalidate();
                         postInvalidateDelayed(1350);
@@ -234,8 +286,8 @@ final class Shield {
                 case MotionEvent.ACTION_UP:
                     long ms = Math.max(30, Math.min(900, e.getEventTime() - at));
                     if (many) break;
-                    if (!moved) pass(x, y, x, y, ms);
-                    else if (across) pass(x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)));
+                    if (!moved) pass(this, x, y, x, y, ms);
+                    else if (across && !rowMoves) pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)));
                     break;
                 default: break;
             }
