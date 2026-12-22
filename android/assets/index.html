@@ -155,7 +155,13 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
     <button class="btn q" onclick="App.openAppInfo()">Open app info</button>
 
     <h2>My bank app won't open</h2>
-    <p class="soft">Some bank apps refuse to run while an accessibility service is on. Turn Tama Na off, do your banking, then turn it back on.</p>
+    <p class="soft">Many bank apps refuse to open while Tama Na is on, because scam apps use the same access. Set up a shortcut once:</p>
+    <ol style="margin-top:12px">
+      <li>In accessibility settings, open <b>Tama Na</b> and turn on <b>Tama Na shortcut</b>. Choose the volume buttons.</li>
+      <li>Before banking, hold both volume buttons until Tama Na turns off. Close your bank app fully, then open it again.</li>
+      <li style="padding-bottom:0">When you're done, <b>hold them again to turn it back on</b>. Tama Na can't remind you while it's off.</li>
+    </ol>
+    <button class="btn q" onclick="App.openAccessibility()">Open accessibility settings</button>
 
     <h2>I need it off right now</h2>
     <p class="soft">Accessibility settings turn it off with no wait. That way out is always open, on purpose.</p>

@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- Fix a problem: how to use your bank apps with the volume button shortcut
+
 ## 1.9
 
 - App check: when Instagram, TikTok, YouTube, Facebook or X updates, Tama Na checks that it still understands it, and tells you when it needs a fix
