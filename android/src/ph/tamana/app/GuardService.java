@@ -64,7 +64,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private Point size = new Point();
     private android.os.PowerManager power;
     private int checks; private long busy;
-    private volatile long lastScroll, homeLeft = -100000;
+    private volatile long lastScroll, storiesGone = -100000;
     private volatile boolean scrollSeen, typing;
     private final BroadcastReceiver wake = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { poke(200); }
@@ -285,7 +285,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (t - lastGuardTap < 2500) return;
         lastGuardTap = t;
         store.count("feeds");
-        Toast.makeText(this, Rules.YT.equals(front) ? "No Shorts. Tama na." : Rules.IG.equals(front) ? "No feed, no Reels. Tama na." : "No Reels. Tama na.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Rules.YT.equals(front) ? "No Shorts. Tama na." : "No Reels. Tama na.", Toast.LENGTH_SHORT).show();
     }
 
     /** Backstop: if a locked reel somehow moves on to the next one, go back. */
@@ -356,6 +356,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
         s.canGoBack = ytSeen;
+        s.noStories = SystemClock.uptimeMillis() - storiesGone < 4000;
         s.wallBlocked = store.on(Store.WALL); s.reelsBlocked = store.on(Rules.FB);
         final Rules.Decision d = Rules.decide(s);
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
@@ -370,9 +371,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
             if (d.kind == Rules.Kind.LOCK) chatPass = true;
             else if (chatPass) { chatPass = false; lastChat = -100000; }
         }
-        final boolean fromInbox = from.equals("messages");
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
-                || d.why.equals("home feed") || d.why.equals("single post") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
+                || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("single post") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
         // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
         if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); }
         now = d; place = d.why;
@@ -383,17 +383,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
         long t = SystemClock.uptimeMillis();
         String why = s.app + d.why;
         if (!why.equals(lastWhy)) { jumps = 0; rewinds = 0; firstPage = -1; whySince = t;
-            // Back from the inbox lands on Home, which leads to the inbox again. Twice in a row means "let me out".
-            if (Rules.IG.equals(s.app) && d.why.equals("home feed") && fromInbox && t - homeLeft < 3500 && lastTouch > homeLeft + 150) {
-                homeLeft = -100000;
-                performGlobalAction(GLOBAL_ACTION_HOME);
-                poke(300);
-                return;
-            }
         }
         // On the way out: a plain curtain fades in, the page changes behind it, and it fades out again.
         // The full cover only comes up if we are still stuck here after a moment.
-        final boolean leaving = (d.jump != null || d.back) && t - whySince < GRACE;
+        final boolean leaving = (d.jump != null || d.back || d.toTop != null) && t - whySince < GRACE;
         if (d.kind == Rules.Kind.COVER && (!why.equals(lastWhy) || !shielded) && t - lastCount > 3000) {
             lastCount = t; store.count("feeds");
         }
@@ -411,9 +404,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // Walk out of the feed. After a few failed tries, stop pressing and just stay covered.
         if ((d.jump != null || d.back) && jumps < 4 && t - lastJump > 700 && t - whySince >= FADE) {
             lastJump = t; jumps++;
-            if (d.why.equals("home feed")) homeLeft = t;
             if (d.backFirst && jumps == 1) performGlobalAction(GLOBAL_ACTION_BACK);
             else if (d.jump == null || !click(d.jump)) { if (d.back || jumps > 2) performGlobalAction(GLOBAL_ACTION_BACK); }
+        }
+        if (d.toTop != null) {
+            // Give the page a moment to load, press Home once, and give up after a second and a half.
+            if (t - whySince > 350 && jumps == 0) { jumps = 1; click(d.toTop); }
+            if (t - whySince > 1500) { storiesGone = t; poke(0); }
         }
         hush(d.jump != null && jumps >= 4);
         if (d.rewind != null && rewinds < 8 && t - lastRewind > 250) {
@@ -427,7 +424,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (d.kind == Rules.Kind.LOCK) return d.why.equals("Explore") ? "No scrolling here" : "Just this one";
         String note = store.note().trim();
         if (!note.isEmpty()) return note;
-        if (d.why.equals("home feed")) return "No feed today. Your messages are one tap away.";
+        if (d.why.equals("home feed")) return "That's the end of the feed. Stories are up top.";
         if (d.why.equals("Facebook feed")) return "That's the end of the feed. Your other tabs still work.";
         if (Rules.WEB.equals(app)) return "Nice try. No feeds in the browser either.";
         if (Rules.TT.equals(app)) return "No For You page today. Your inbox still works.";

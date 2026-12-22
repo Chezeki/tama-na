@@ -2,6 +2,7 @@
 
 ## 1.7
 
+- Instagram's Home is back: your stories on top, no feed under them, and the page can't be dragged
 - A cleaner app: the main screen is just your numbers and switches
 - New pages for how it works, your note, and fixing problems
 - The PC version works the same as 1.5
