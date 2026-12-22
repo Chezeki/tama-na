@@ -24,7 +24,7 @@ import java.util.List;
 public final class GuardService extends AccessibilityService implements Shield.Host {
     static volatile GuardService live;
 
-    private static final int QUICK = 40, GAP = 120, HEARTBEAT = 450, IDLE = 900, GRACE = 600;
+    private static final int QUICK = 40, GAP = 120, HEARTBEAT = 450, IDLE = 900, GRACE = 1300, FADE = 130;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HandlerThread thread, fastThread;
@@ -45,7 +45,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private boolean hushed;
     private volatile int[] guard;
     private volatile long hitAt, lastProbe;
-    private volatile boolean muted;
+    private volatile boolean muted, rowStuck;
+    private boolean ytSeen;
+    private String ytPkg = "";
     private long scanStart, whySince, lastGuardTap;
     private long lastCount, lastJump, lastRewind;
     private int jumps, rewinds, firstPage = -1;
@@ -74,7 +76,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (fast != null) fast.removeCallbacksAndMessages(null);
         if (fastThread != null) fastThread.quitSafely();
         guard = null;
-        if (shield != null) { shield.hide(); shield.guard(null); }
+        if (shield != null) shield.clearAll();
         dropGrab();
     }
 
@@ -212,7 +214,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
             // Being sent a Short is fine. The pass ends as soon as that Short is closed.
             s.fromChat = chatPass || SystemClock.uptimeMillis() - lastChat < 6000;
         }
+        if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
+        s.canGoBack = ytSeen;
         final Rules.Decision d = Rules.decide(s);
+        if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
             // This scan began before the player appeared, so its answer is already old.
             if (hitAt >= scanStart) { poke(0); return; }
@@ -227,14 +232,15 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
                 || d.why.equals("home feed") || d.why.equals("single post") || d.why.equals("Reels tab"))) from = d.why;
         now = d;
-        shieldTop = d.top; shieldBottom = d.bottom;
+        shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.bottom;
         setGuard(d.guard);
         if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(Math.max(IDLE, rest * 2)); return; }
 
         long t = SystemClock.uptimeMillis();
         String why = s.app + d.why;
         if (!why.equals(lastWhy)) { jumps = 0; rewinds = 0; firstPage = -1; whySince = t; }
-        // On the way out of a feed, only hold it still. The cover comes out if we are still here after a moment.
+        // On the way out: a plain curtain fades in, the page changes behind it, and it fades out again.
+        // The full cover only comes up if we are still stuck here after a moment.
         final boolean leaving = (d.jump != null || d.back) && t - whySince < GRACE;
         if (d.kind == Rules.Kind.COVER && (!why.equals(lastWhy) || !shielded) && t - lastCount > 3000) {
             lastCount = t; store.count("feeds");
@@ -245,21 +251,23 @@ public final class GuardService extends AccessibilityService implements Shield.H
         ui.post(new Runnable() {
             @Override public void run() {
                 if (live == null || now != d) return;
-                shield.show(leaving ? Rules.Kind.LOCK : d.kind, d.top, d.bottom, "Tama na.", line, button,  !d.why.equals("Explore"));
+                shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
+                shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  !d.why.equals("Explore"));
             }
         });
 
         // Walk out of the feed. After a few failed tries, stop pressing and just stay covered.
-        if ((d.jump != null || d.back) && jumps < 4 && t - lastJump > 700) {
+        if ((d.jump != null || d.back) && jumps < 4 && t - lastJump > 700 && t - whySince >= FADE) {
             lastJump = t; jumps++;
-            if (d.jump == null || !click(d.jump)) { if (d.back || jumps > 2) performGlobalAction(GLOBAL_ACTION_BACK); }
+            if (d.backFirst && jumps == 1) performGlobalAction(GLOBAL_ACTION_BACK);
+            else if (d.jump == null || !click(d.jump)) { if (d.back || jumps > 2) performGlobalAction(GLOBAL_ACTION_BACK); }
         }
         hush(d.jump != null && jumps >= 4);
         if (d.rewind != null && rewinds < 8 && t - lastRewind > 250) {
             lastRewind = t; rewinds++;
             ((AccessibilityNodeInfo) d.rewind.ref).performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         }
-        poke(leaving ? 200 : HEARTBEAT);
+        poke(leaving ? FADE + 10 : HEARTBEAT);
     }
 
     private String line(String app, Rules.Decision d) {
@@ -278,7 +286,15 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (!shielded) { lastWhy = ""; return; }
         shielded = false; lastWhy = "";
         hush(false);
-        ui.post(new Runnable() { @Override public void run() { if (!shielded && shield != null) shield.hide(); } });
+        ui.post(new Runnable() { @Override public void run() { if (!shielded && shield != null) { shield.hide(); shield.strip(0, 0, false); } } });
+    }
+
+    @Override public void moveRow(final boolean forward) {
+        final Rules.Node row = now.row;
+        scanner.post(new Runnable() { @Override public void run() {
+            // If the app ignores the request, fall back to replaying the swipe.
+            if (row != null && !((AccessibilityNodeInfo) row.ref).performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) rowStuck = forward;
+        } });
     }
 
     // ---------------------------------------------------------------- reading the screen

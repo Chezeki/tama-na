@@ -98,6 +98,8 @@ public final class Rules {
         public String from = "";
         /** Browsers only: the address on screen, and the bottom edge of the address bar. */
         public String url = "";
+        /** YouTube only: we already saw a normal YouTube page, so Back leads somewhere sensible. */
+        public boolean canGoBack;
         public int barBottom;
         public List<Node> nodes = new ArrayList<Node>();
     }
@@ -118,6 +120,12 @@ public final class Rules {
         public Node messages;
         /** In a browser the button goes back instead. */
         public boolean backButton;
+        /** Try Back before the tab, to land where the person came from. */
+        public boolean backFirst;
+        /** Above the cover, from here to its top, taps and sideways swipes work but the page stays put. 0 when unused. */
+        public int stripTop;
+        /** The row of stories, so a sideways swipe can move it. */
+        public Node row;
         /** The Reels or Shorts button, blocked so the feed never opens: left, top, right, bottom. */
         public int[] guard;
     }
@@ -185,7 +193,7 @@ public final class Rules {
                 return lock("reel from a friend", 0, navTop);
             if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
             int tray = trayBottom();
-            if (selected("feed_tab") && tray > 0) return cover("home feed", tray, navTop, inbox);
+            if (selected("feed_tab") && tray > 0) return hold(cover("home feed", tray, navTop, inbox), topBar());
             return lock("single reel", 0, navTop);
         }
         if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
@@ -223,7 +231,7 @@ public final class Rules {
             int tray = trayBottom();
             int bar = bottomOf(s.h * 10 / 100, "main_feed_action_bar", "action_bar_container");
             Decision d = cover("home feed", tray > 0 ? tray : bar, navTop, inbox);
-            if (tray <= 0) d.rewind = bigList();
+            if (tray <= 0) d.rewind = bigList(); else hold(d, topBar());
             return d;
         }
         return allow("nothing to block");
@@ -244,6 +252,7 @@ public final class Rules {
         if (s.fromChat) return lock("Short from a friend", 0, navTop);
         Decision d = leave("Shorts", 0, navTop, home, null);
         d.back = home == null;
+        d.backFirst = s.canGoBack;
         return d;
     }
 
@@ -298,7 +307,7 @@ public final class Rules {
             if (current == home || name.startsWith("home")) {
                 int tray = trayBottom();
                 Decision d = cover("Facebook feed", Math.max(areaTop, tray), areaBottom, null);
-                if (tray <= 0) d.rewind = bigList();
+                if (tray <= 0) d.rewind = bigList(); else hold(d, areaTop);
                 return d;
             }
             if (name.startsWith("reels") || name.startsWith("video") || name.startsWith("watch"))
@@ -461,6 +470,20 @@ public final class Rules {
         for (Node n : s.nodes)
             if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.07) return n.b;
         return 0;
+    }
+
+    private int topBar() {
+        Node n = first(id("main_feed_action_bar"), id("action_bar_container"));
+        return n != null && n.t > 0 && n.t < s.h * 0.2 ? n.t : s.h * 4 / 100;
+    }
+
+    /** Keep the page still when someone drags it by the stories. */
+    private Decision hold(Decision d, int from) {
+        if (d.top - from < s.h * 0.03) return d;
+        d.stripTop = from;
+        for (Node n : s.nodes)
+            if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.05 && n.b <= d.top + 8) { d.row = n; break; }
+        return d;
     }
 
     private boolean bubble(Node n) {
