@@ -87,7 +87,7 @@ public final class Rules {
         public int w, h;
         /** Top of the keyboard, or h when it is closed. */
         public int keyboardTop;
-        /** True when the current Short came straight from a chat link. */
+        /** True when the current Short or Facebook reel came straight from a chat link. */
         public boolean fromChat;
         /** While our own cover is up, Android may call the things under it "not visible". */
         public boolean shielded;
@@ -173,7 +173,13 @@ public final class Rules {
         // A menu that slid up over the button must stay usable.
         for (Node x : s.nodes)
             if (x.id.contains("bottom_sheet") && onScreen(x) && x.h() > s.h * 0.12 && x.t < n.t && x.b >= n.b) return null;
-        return new int[]{n.l, n.t, n.r, n.b};
+        int[] g = {n.l, n.t, n.r, n.b};
+        // Instagram's Home button sits next to Reels and only leads to the feed, so stop both.
+        Node home = IG.equals(s.app) && id("direct_tab") != null ? id("feed_tab") : null;
+        if (home != null && Math.abs(home.t - n.t) < s.h * 0.02 && (Math.abs(home.r - n.l) < s.w * 0.08 || Math.abs(n.r - home.l) < s.w * 0.08)) {
+            g[0] = Math.min(g[0], home.l); g[1] = Math.min(g[1], home.t); g[2] = Math.max(g[2], home.r); g[3] = Math.max(g[3], home.b);
+        }
+        return g;
     }
 
     // ---------------------------------------------------------------- Instagram
@@ -195,14 +201,14 @@ public final class Rules {
                 return lock("reel from a friend", 0, navTop);
             if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
             int tray = trayBottom();
-            if (selected("feed_tab") && tray > 0) return hold(cover("home feed", tray, navTop, inbox), topBar());
+            if (selected("feed_tab") && tray > 0) return inbox != null ? leave("home feed", 0, navTop, inbox, inbox) : cover("home feed", tray, navTop, null);
             return lock("single reel", 0, navTop);
         }
         if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
 
-        if (any("direct_thread_header", "direct_inbox_action_bar", "direct_thread_list",
-                "inbox_refreshable_thread_list_recyclerview", "row_thread_composer_container",
-                "row_thread_composer_edittext", "message_composer_bar") || selected("direct_tab"))
+        if (any("direct_thread_header", "direct_thread_list", "row_thread_composer_container",
+                "row_thread_composer_edittext", "message_composer_bar")) return allow("chat");
+        if (any("direct_inbox_action_bar", "inbox_refreshable_thread_list_recyclerview") || selected("direct_tab"))
             return allow("messages");
         if (selected("profile_tab") || any("profile_header_container", "row_profile_header",
                 "profile_tabs_container", "profile_header_fixed_list")) return allow("profile");
@@ -230,11 +236,8 @@ public final class Rules {
 
         boolean feedChrome = any("main_feed_action_bar", "title_logo");
         if (feedChrome || selected("feed_tab") && id("action_bar_button_back") == null) {
-            int tray = trayBottom();
-            int bar = bottomOf(s.h * 10 / 100, "main_feed_action_bar", "action_bar_container");
-            Decision d = cover("home feed", tray > 0 ? tray : bar, navTop, inbox);
-            if (tray <= 0) d.rewind = bigList(); else hold(d, topBar());
-            return d;
+            if (inbox != null) return leave("home feed", 0, navTop, inbox, inbox);
+            return cover("home feed", bottomOf(s.h * 10 / 100, "main_feed_action_bar", "action_bar_container"), navTop, null);
         }
         return allow("nothing to block");
     }
@@ -318,7 +321,12 @@ public final class Rules {
                 return leave("Facebook Reels", areaTop, areaBottom, home, null);
             return allow("other tab");
         }
-        if (s.reelsBlocked && facebookReel()) return lock("single Facebook reel", 0, s.h);
+        if (s.reelsBlocked && facebookReel()) {
+            if (s.fromChat) return lock("Facebook reel from a friend", 0, s.h);
+            Decision d = leave("Facebook reel", 0, s.h, null, null);
+            d.back = true;
+            return d;
+        }
         return allow("nothing to block");
     }
 
@@ -476,11 +484,6 @@ public final class Rules {
         for (Node n : s.nodes)
             if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.07) return n.b;
         return 0;
-    }
-
-    private int topBar() {
-        Node n = first(id("main_feed_action_bar"), id("action_bar_container"));
-        return n != null && n.t > 0 && n.t < s.h * 0.2 ? n.t : s.h * 4 / 100;
     }
 
     /** Keep the page still when someone drags it by the stories. */

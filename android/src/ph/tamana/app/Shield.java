@@ -169,8 +169,19 @@ final class Shield {
         return p;
     }
 
+    boolean pre;
+
+    /** A silent lock for a moment after a tap, in case that tap is opening a reel. Taps still work. */
+    void preLock(int top, int bottom) {
+        if (view != null) return;
+        show(Rules.Kind.LOCK, top, bottom, "", "", null, true);
+        pre = true;
+    }
+    void endPre() { if (pre) { pre = false; hide(); } }
+
     /** sideways: let left and right swipes through, for posts with several photos. */
     void show(Rules.Kind k, int top, int bottom, String title, String line, String button, boolean sideways) {
+        pre = false;
         int height = bottom - top;
         String l = k + title + line + button + sideways + (height < 260 * dp);
         if (view != null && k == kind && l.equals(look)) {
@@ -180,6 +191,14 @@ final class Shield {
                 update();
                 view.post(settle);
             }
+            return;
+        }
+        if (k == Rules.Kind.LOCK && view instanceof Lock) {   // Already locked: relabel it, never leave a gap.
+            Lock v = (Lock) view;
+            v.line = line; v.sideways = sideways; look = l;
+            lp.y += top - wantTop; lp.height = height; wantTop = top; wantHeight = height;
+            update();
+            v.post(settle);
             return;
         }
         final View under = view;
@@ -282,9 +301,9 @@ final class Shield {
     /** Invisible. Swallows swipes, passes taps through. */
     private final class Lock extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final String line;
+        private String line;
         private final int slop;
-        private final boolean sideways;
+        private boolean sideways;
         boolean rowMoves, ghost;
         float ghostX, ghostY; long ghostUntil;
         WindowManager.LayoutParams own;
@@ -314,6 +333,7 @@ final class Shield {
                         moved = true;
                         across = sideways && Math.abs(e.getRawX() - x) > 1.5f * Math.abs(e.getRawY() - y);
                         if (across) { if (rowMoves) host.moveRow(e.getRawX() < x); break; }
+                        if (line.isEmpty()) break;
                         until = System.currentTimeMillis() + 1300;
                         host.swipeBlocked(); invalidate();
                         postInvalidateDelayed(1350);
@@ -331,7 +351,7 @@ final class Shield {
         }
 
         @Override protected void onDraw(Canvas c) {
-            if (System.currentTimeMillis() > until) return;
+            if (line.isEmpty() || System.currentTimeMillis() > until) return;
             float w = p.measureText(line) / 2 + 22 * dp, cx = getWidth() / 2f, cy = getHeight() * 0.42f;
             p.setColor(INK);
             c.drawRoundRect(new RectF(cx - w, cy - 24 * dp, cx + w, cy + 24 * dp), 14 * dp, 14 * dp, p);
