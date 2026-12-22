@@ -58,6 +58,15 @@ public class RulesTest {
         screen("instagram"); igTabs("search_tab"); s.from = "profile"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG friend's posts from their profile", Kind.ALLOW, "posts on a profile");
         screen("instagram"); igTabs("search_tab"); add("follow_list_container", 0, 300, 1440, 2800); is("IG follower list", Kind.ALLOW, "follower list");
         screen("instagram"); s.shielded = true; s.shieldTop = 720; s.shieldBottom = 2800; add("direct_thread_header", 0, 100, 1440, 300); add("reel_viewer_root", 0, 0, 1440, 400).visible = false; is("IG hidden view outside the cover is ignored", Kind.ALLOW, "messages");
+        screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); d = is("IG inbox with tabs", Kind.ALLOW, "messages"); check("Reels button blocked", d.guard != null && d.guard[0] == 288 && d.guard[2] == 576);
+        s.guard = d.guard; for (Node x : s.nodes) if (x.id.equals("clips_tab")) x.visible = false; check("stays blocked while our stop hides it", Rules.decide(s).guard != null);
+        s.keyboardTop = 1900; check("not while typing", Rules.decide(s).guard == null); s.keyboardTop = 3120;
+        add("bottom_sheet_container", 0, 1500, 1440, 3000); check("not under a slide-up menu", Rules.decide(s).guard == null);
+        screen("instagram"); igTabs("clips_tab"); check("no stop once Reels is open", Rules.decide(s).guard == null);
+        screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); check("no stop inside a chat", Rules.decide(s).guard == null);
+        screen("youtube"); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); check("Shorts button blocked", Rules.decide(s).guard != null && Rules.decide(s).kind == Kind.ALLOW);
+        screen("youtube"); add("watch_player", 0, 100, 1440, 910); check("no stop on a long video", Rules.decide(s).guard == null);
+        screen("facebook"); fb(4); check("FB Reels button blocked", Rules.decide(s).guard != null);
         screen("instagram"); add("some_settings_page", 0, 0, 1440, 3120); is("IG settings", Kind.ALLOW, null);
 
         screen("youtube"); add("pivot_bar", 0, 2800, 1440, 2990); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); add("reel_player_page_container", 0, 0, 1440, 2800);

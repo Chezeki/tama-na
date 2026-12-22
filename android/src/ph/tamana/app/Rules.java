@@ -92,6 +92,8 @@ public final class Rules {
         /** While our own cover is up, Android may call the things under it "not visible". */
         public boolean shielded;
         public int shieldTop, shieldBottom;
+        /** The button we are already blocking: left, top, right, bottom. Null when there is none. */
+        public int[] guard;
         /** The last Instagram place we recognised, such as "messages" or "profile". */
         public String from = "";
         /** Browsers only: the address on screen, and the bottom edge of the address bar. */
@@ -116,6 +118,8 @@ public final class Rules {
         public Node messages;
         /** In a browser the button goes back instead. */
         public boolean backButton;
+        /** The Reels or Shorts button, blocked so the feed never opens: left, top, right, bottom. */
+        public int[] guard;
     }
 
     private final Screen s;
@@ -131,11 +135,35 @@ public final class Rules {
         else if (FB.equals(s.app)) d = r.facebook();
         else if (WEB.equals(s.app)) d = r.browser();
         else d = allow("other app");
+        int[] guard = r.guard();
         if (d.kind != Kind.ALLOW) {
             d.bottom = Math.min(d.bottom, s.keyboardTop);
-            if (d.bottom - d.top < s.h * 0.08) return allow("too small to shield");
+            if (d.bottom - d.top < s.h * 0.08) { d = allow("too small to shield"); }
         }
+        d.guard = guard;
         return d;
+    }
+
+    /** Ids of full-screen reel players. Finding one is much faster than reading the whole screen. */
+    public static String[] players(String app) {
+        if (IG.equals(app)) return new String[]{"clips_viewer_view_pager"};
+        if (TT.equals(app)) return new String[]{"player_view", "simplayer_api_player_view"};
+        if (YT.equals(app)) return new String[]{"reel_player_page_container", "reel_recycler"};
+        return new String[0];
+    }
+
+    private int[] guard() {
+        Node n = null;
+        if (IG.equals(s.app)) n = id("clips_tab");
+        else if (YT.equals(s.app)) n = bottomTab("Shorts");
+        else if (FB.equals(s.app))
+            for (Node x : s.nodes)
+                if (onScreen(x) && x.desc.startsWith("Reels") && TAB.matcher(x.desc.trim()).find()) { n = x; break; }
+        if (n == null || isSelected(n) || n.w() > s.w * 0.4 || n.h() > s.h * 0.12 || s.keyboardTop < n.b) return null;
+        // A menu that slid up over the button must stay usable.
+        for (Node x : s.nodes)
+            if (x.id.contains("bottom_sheet") && onScreen(x) && x.h() > s.h * 0.12 && x.t < n.t && x.b >= n.b) return null;
+        return new int[]{n.l, n.t, n.r, n.b};
     }
 
     // ---------------------------------------------------------------- Instagram
@@ -338,7 +366,8 @@ public final class Rules {
     private boolean onScreen(Node n) {
         int mid = (n.t + n.b) / 2;
         boolean underShield = s.shielded && (s.shieldBottom == 0 || mid >= s.shieldTop && mid <= s.shieldBottom);
-        return (n.visible || underShield) && n.w() > 0 && n.h() > 0 && n.r > 0 && n.l < s.w && n.b > 0 && n.t < s.h;
+        boolean underGuard = s.guard != null && n.l >= s.guard[0] - 4 && n.r <= s.guard[2] + 4 && n.t >= s.guard[1] - 4 && n.b <= s.guard[3] + 4;
+        return (n.visible || underShield || underGuard) && n.w() > 0 && n.h() > 0 && n.r > 0 && n.l < s.w && n.b > 0 && n.t < s.h;
     }
 
     private Node id(String name) {

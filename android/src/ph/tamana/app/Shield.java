@@ -24,6 +24,7 @@ final class Shield {
         void openMessages();
         void leaveApp();
         void swipeBlocked();
+        void guardTapped();
         void touch(float x, float y, float toX, float toY, long ms);
     }
 
@@ -53,6 +54,44 @@ final class Shield {
         if (view != null) { try { wm.removeView(view); } catch (RuntimeException ignored) { } view = null; }
     }
 
+    private View gate;
+    private WindowManager.LayoutParams gateLp;
+    private int[] gateAt;
+
+    /** An invisible stop over one button. Null removes it. */
+    void guard(final int[] r) {
+        if (r == null ? gate == null : gate != null && java.util.Arrays.equals(r, gateAt)) return;
+        if (gate != null) { try { wm.removeView(gate); } catch (RuntimeException ignored) { } gate = null; }
+        gateAt = r;
+        if (r == null) return;
+        final View v = new View(svc);
+        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { host.guardTapped(); } });
+        gateLp = params(r[2] - r[0], r[3] - r[1], r[0], r[1]);
+        try { wm.addView(v, gateLp); gate = v; } catch (RuntimeException e) { return; }
+        v.post(new Runnable() { @Override public void run() {
+            if (gate != v) return;
+            int[] at = new int[2]; v.getLocationOnScreen(at);
+            if (at[0] == r[0] && at[1] == r[1]) return;
+            gateLp.x += r[0] - at[0]; gateLp.y += r[1] - at[1];
+            try { wm.updateViewLayout(v, gateLp); } catch (RuntimeException ignored) { }
+        } });
+    }
+
+    private static WindowManager.LayoutParams params(int w, int h, int x, int y) {
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(w, h,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.x = x; p.y = y;
+        p.setTitle("Tama Na");
+        try { WindowManager.LayoutParams.class.getField("layoutInDisplayCutoutMode").setInt(p, 1); } catch (Exception ignored) { }
+        try { WindowManager.LayoutParams.class.getMethod("setFitInsetsTypes", int.class).invoke(p, 0); } catch (Exception ignored) { }
+        return p;
+    }
+
     /** sideways: let left and right swipes through, for posts with several photos. */
     void show(Rules.Kind k, int top, int bottom, String title, String line, String button, boolean sideways) {
         int height = bottom - top;
@@ -69,17 +108,9 @@ final class Shield {
         hide();
         kind = k; look = l; wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, height,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.LEFT;
-        lp.y = top;
-        lp.setTitle("Tama Na");
-        try { WindowManager.LayoutParams.class.getField("layoutInDisplayCutoutMode").setInt(lp, 1); } catch (Exception ignored) { }
-        try { WindowManager.LayoutParams.class.getMethod("setFitInsetsTypes", int.class).invoke(lp, 0); } catch (Exception ignored) { }
+        lp = params(WindowManager.LayoutParams.MATCH_PARENT, height, 0, top);
+        // Ease in. A hard cut to a dark screen feels like a jumpscare.
+        if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(220).start(); }
         try { wm.addView(view, lp); view.post(settle); } catch (RuntimeException e) { view = null; kind = Rules.Kind.ALLOW; look = ""; }
     }
 
