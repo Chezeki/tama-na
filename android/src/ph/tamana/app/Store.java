@@ -12,7 +12,8 @@ import org.json.JSONObject;
 /** Settings and counters. Everything lives in this one private file on the phone. */
 final class Store {
     private final SharedPreferences p;
-    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); }
+    private final int build;
+    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; }
 
     static final long WAIT = 10 * 60 * 1000;
 
@@ -47,6 +48,22 @@ final class Store {
         for (int i = 0; i < v.length; i++) b.append(i == 0 ? "" : ",").append(v[i]);
         p.edit().putString("home_look", b.toString()).apply();
     }
+
+    // ---- does Tama Na still understand each app? "new": updated, not checked yet. "ok": recognised. "bad": needs a fix.
+    String version(String app) { return p.getString("ver_" + app, ""); }
+    /** Something the person reported stays open until Tama Na or that app is updated. */
+    String health(String app) { return p.getInt("fix_" + app, -1) == build ? "bad" : p.getString("health_" + app, ""); }
+    void updated(String app, String v) { p.edit().putString("ver_" + app, v).putString("health_" + app, "new").putInt("lost_" + app, 0).remove("fix_" + app).apply(); }
+    void understood(String app) { if (p.getInt("fix_" + app, -1) != build && (!health(app).equals("ok") || p.getInt("lost_" + app, 0) > 0)) p.edit().putString("health_" + app, "ok").putInt("lost_" + app, 0).apply(); }
+    /** A whole visit without recognising anything. Three in a row and something has changed. */
+    boolean lost(String app) {
+        int n = p.getInt("lost_" + app, 0) + 1;
+        p.edit().putInt("lost_" + app, n).putString("health_" + app, n >= 3 ? "bad" : health(app)).apply();
+        return n == 3;
+    }
+    void needsFix(String app) { p.edit().putInt("fix_" + app, build).apply(); }
+    boolean mayAsk(String app) { return !p.getString("asked_" + app, "").equals(day(0)); }
+    void asked(String app) { p.edit().putString("asked_" + app, day(0)).apply(); }
 
     String report() { return p.getString("report", ""); }
     void setReport(String v) { p.edit().putString("report", v).apply(); }

@@ -146,6 +146,24 @@ public final class Rules {
         public int[] guard;
     }
 
+    private static final Set<String> BLANK = new HashSet<String>(Arrays.asList(
+            "nothing to block", "no video", "no Shorts", "other app", "too small to shield"));
+
+    /** We could not name this screen. Fine now and then, a bad sign if it is all we ever see. */
+    public static boolean blank(Decision d) { return BLANK.contains(d.why); }
+
+    /** Do we recognise anything here at all? If an app is rebuilt, this is what stops being true. */
+    public static boolean knows(Screen s, Decision d) {
+        if (!blank(d)) return true;
+        Rules r = new Rules(s);
+        if (IG.equals(s.app)) return r.any("tab_bar", "feed_tab", "direct_tab");
+        if (YT.equals(s.app)) return r.any("pivot_bar") || r.bottomTab("Home") != null;
+        if (TT.equals(s.app)) return r.bottomTab("Inbox") != null || r.bottomTab("Profile") != null;
+        if (X.equals(s.app)) return r.xTab(X_CHATS) != null || r.xTab(X_FEEDS) != null;
+        if (FB.equals(s.app)) for (Node n : s.nodes) if (r.onScreen(n) && TAB.matcher(n.desc.trim()).find()) return true;
+        return false;
+    }
+
     private final Screen s;
     private Rules(Screen s) { this.s = s; }
 

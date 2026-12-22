@@ -69,6 +69,12 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private volatile long quietUntil;
     private volatile int[] homeLook;   // w, h, top, bottom, strip, floor top, floor bottom, has hole, hole l t r b
     private boolean xPlayer;
+
+    // One visit to one app, for noticing when we no longer understand it.
+    private String visit = "";
+    private long visitStart, visitSeen, lastScrollSecond;
+    private int visitScans, strayScrolls;
+    private boolean visitKnown, visitClosed;
     private final BroadcastReceiver wake = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { poke(200); }
     };
@@ -419,6 +425,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             muted = true;
         }
         hitAt = 0;
+        checkUp(s, d);
         if (linked) {
             if (d.kind == Rules.Kind.LOCK) chatPass = true;
             else if (chatPass) { chatPass = false; lastChat = -100000; }
@@ -479,6 +486,60 @@ public final class GuardService extends AccessibilityService implements Shield.H
             ((AccessibilityNodeInfo) d.rewind.ref).performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         }
         poke(leaving ? FADE + 10 : touchSeen && t - lastTouch > AWAKE && t - whySince > AWAKE ? 3000 : HEARTBEAT);
+    }
+
+    /**
+     * Apps get updated and their screens get renamed. Two signs of that: a visit where we recognise nothing at all,
+     * and a long scroll on a screen we can't name. Either way, save the layout and say so.
+     */
+    private void checkUp(final Rules.Screen s, final Rules.Decision d) {
+        if (Rules.WEB.equals(s.app) || s.w > s.h) return;
+        long t = SystemClock.uptimeMillis();
+        if (!visit.equals(s.app) || t - visitSeen > 300000) {
+            visit = s.app; visitStart = t; visitScans = 0; strayScrolls = 0; visitKnown = visitClosed = false;
+            String v = versionOf(frontPkg);
+            if (!v.isEmpty() && !v.equals(store.version(s.app))) store.updated(s.app, v);
+        }
+        visitSeen = t;
+        if (s.nodes.size() < 25) return;   // Still loading.
+        if (typing) visitClosed = true;   // Someone is in a chat, maybe straight from a notification. That proves nothing.
+        visitScans++;
+        if (Rules.knows(s, d)) { if (!visitKnown) { visitKnown = true; store.understood(s.app); } }
+        else if (!visitKnown && !visitClosed && visitScans >= 12 && t - visitStart > 20000) {
+            visitClosed = true;
+            if (store.lost(s.app)) {
+                store.setReport(Report.write(this, s, d));
+                ask(name(s.app) + " has changed", "Tama Na doesn't recognise it anymore, so feeds may get through. The details are saved.", "Share the report", new Runnable() { @Override public void run() { openHelp(); } });
+            }
+        }
+        // Facebook groups and YouTube's own pages are fine to scroll, so only these three.
+        boolean strict = Rules.IG.equals(s.app) || Rules.TT.equals(s.app) || Rules.X.equals(s.app);
+        if (!strict || !Rules.blank(d)) { strayScrolls = 0; return; }
+        if (lastScroll / 1000 != lastScrollSecond && t - lastScroll < 3000) { lastScrollSecond = lastScroll / 1000; strayScrolls++; }
+        if (strayScrolls >= 40 && store.mayAsk(s.app)) {
+            strayScrolls = 0;
+            store.asked(s.app);
+            final String report = Report.write(this, s, d);
+            ask("Still scrolling?", "Tama Na doesn't know this screen. Should it be blocked?", "Yes, save it", new Runnable() { @Override public void run() {
+                store.setReport(report); store.needsFix(s.app); openHelp();
+            } });
+        }
+    }
+
+    private String versionOf(String pkg) {
+        try { String v = getPackageManager().getPackageInfo(pkg, 0).versionName; return v == null ? "" : v; } catch (Exception e) { return ""; }
+    }
+
+    private static String name(String app) {
+        return Rules.IG.equals(app) ? "Instagram" : Rules.TT.equals(app) ? "TikTok" : Rules.YT.equals(app) ? "YouTube" : Rules.FB.equals(app) ? "Facebook" : "X";
+    }
+
+    private void ask(final String title, final String line, final String yes, final Runnable go) {
+        ui.post(new Runnable() { @Override public void run() { if (live != null) shield.card(title, line, yes, go); } });
+    }
+
+    private void openHelp() {
+        try { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("page", "check")); } catch (RuntimeException e) { fail(e); }
     }
 
     private String line(String app, Rules.Decision d) {

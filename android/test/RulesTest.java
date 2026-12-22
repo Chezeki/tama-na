@@ -88,6 +88,13 @@ public class RulesTest {
         screen("x"); desc("", 200, 130, 500, 230).text = "Post"; vid = add("", 0, 300, 1440, 2600); vid.cls = "android.view.TextureView"; s.inPlayer = true; is("X single post", Kind.ALLOW, "single post on X");
         screen("x"); desc("Homepage design tips", 0, 2700, 500, 2800); is("X words that look like a button", Kind.ALLOW, null);
         for (String[] w : new String[][]{{"x.com/home", "COVER"}, {"x.com/i/bookmarks", "ALLOW"}, {"x.com/messages", "ALLOW"}, {"twitter.com/explore", "COVER"}, {"x.com/ana/status/1", "ALLOW"}, {"netflix.com/home", "ALLOW"}}) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
+        screen("instagram"); igTabs("profile_tab"); check("knows Instagram", Rules.knows(s, Rules.decide(s)));
+        screen("instagram"); add("renamed_everything", 0, 0, 1440, 3120); check("notices an unknown Instagram", !Rules.knows(s, Rules.decide(s)));
+        screen("youtube"); add("pivot_bar", 0, 2800, 1440, 2990); check("knows YouTube", Rules.knows(s, Rules.decide(s)));
+        screen("tiktok"); tt("Inbox"); check("knows TikTok", Rules.knows(s, Rules.decide(s)));
+        screen("facebook"); fb(4); check("knows Facebook", Rules.knows(s, Rules.decide(s)));
+        xTabs("Messages"); check("knows X", Rules.knows(s, Rules.decide(s)));
+        screen("x"); add("", 0, 0, 1440, 3000); check("notices an unknown X", !Rules.knows(s, Rules.decide(s)));
         screen("instagram"); igTabs("clips_tab"); check("no stop once Reels is open", Rules.decide(s).guard == null);
         screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); check("no stop inside a chat", Rules.decide(s).guard == null);
         screen("youtube"); desc("Home", 0, 2800, 288, 2990); desc("Shorts", 288, 2800, 576, 2990); check("Shorts button blocked", Rules.decide(s).guard != null && Rules.decide(s).kind == Kind.ALLOW);
