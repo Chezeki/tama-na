@@ -67,7 +67,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private android.os.PowerManager power;
     private int checks; private long busy;
     private volatile long lastScroll, storiesGone = -100000;
-    private volatile boolean scrollSeen, typing;
+    private volatile boolean typing;
     private volatile long quietUntil;
     private volatile int[] homeLook;   // w, h, top, bottom, strip, floor top, floor bottom, has hole, hole l t r b
     private boolean xPlayer;
@@ -133,11 +133,20 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (app == null && !full) return;   // Any other app: look no further.
         if (open()) return;
         boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        // A new page right after a tap in a chat is most likely the reel. Don't wait to be sure.
+        if (opened && app != null && app.equals(front) && !shielded && preTouch == 0 && !typing && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 2500) {
+            final long since = SystemClock.uptimeMillis();
+            ui.post(new Runnable() { @Override public void run() { preLock(since, "page"); } });
+        }
         // A reel can take a few seconds to load after the tap, so keep an eye out while the page is still changing.
         boolean late = app != null && !bursting && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 6000;
         if (app != null && !shielded && (opened || !touchSeen || late) && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            if (app != null) { lastScroll = SystemClock.uptimeMillis(); if (tapCouldOpenVideo(app)) scrollSeen = true; }
+            // A reel opening sends one of these too, from its pager. Only a list that moves means someone is scrolling.
+            boolean pager = e.getClassName() != null && e.getClassName().toString().contains("Pager");
+            if (app != null && !pager) lastScroll = SystemClock.uptimeMillis();
+            // It was the start of a scroll after all, so let go.
+            if (app != null && !pager && preTouch != 0 && SystemClock.uptimeMillis() - lastTouch < 330) endPre("a list moved");
             pageTurned(e);
         }
         // A new screen gets a fast look. Constant small changes, like a playing video, get a slower one.
@@ -161,17 +170,18 @@ public final class GuardService extends AccessibilityService implements Shield.H
         String app = front;
         if (shielded || app == null) return;
         if (Rules.players(app).length > 0) hurry(BURST);
-        if (scrollSeen && !typing && !shield.pre && tapCouldOpenVideo(app)) {
+        if (!typing && preTouch == 0 && tapCouldOpenVideo(app)) {
             final long touch = lastTouch;
-            if (touch - lastScroll < 700) return;   // A finger stopping a moving list is not a tap.
+            if (touch - lastScroll < 250) { note("stopped a list"); return; }   // A finger stopping a moving list is not a tap.
             ui.postDelayed(new Runnable() { @Override public void run() { maybePreLock(touch); } }, TAP);
         }
     }
 
-    private static final long TAP = 200, PRE = 900;
+    private static final long TAP = 200, SURE = 600, PRE = 2600;
+    private volatile long preTouch;   // The touch we locked for without asking, or 0.
 
     private boolean tapCouldOpenVideo(String app) {
-        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile");
+        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile") || place.equals("nothing to block") || place.equals("page under profile") && !from.equals("saved");
         return Rules.X.equals(app) && (place.equals("bookmarks") || place.equals("profile") || place.equals("messages") || place.equals("single post on X"));
     }
 
@@ -180,10 +190,39 @@ public final class GuardService extends AccessibilityService implements Shield.H
      * If it was something else, the lock is gone in under a second and nobody noticed.
      */
     private void maybePreLock(long touch) {
-        if (live == null || shielded || lastTouch != touch || lastScroll >= touch || front == null || !tapCouldOpenVideo(front) || size.y <= size.x) return;
-        shield.preLock(bar("status_bar_height"), size.y - bar("navigation_bar_height"));
-        ui.postDelayed(new Runnable() { @Override public void run() { if (!shielded) shield.endPre(); } }, PRE);
+        if (lastScroll >= touch) { note("scrolling"); return; }
+        preLock(touch, "tap");
     }
+
+    /**
+     * Instagram is slowest to answer exactly while a reel is opening: a second or more, enough for three swipes.
+     * So the lock stays until a look that began well after the tap says this is still a normal page.
+     */
+    private void preLock(final long touch, String why) {
+        if (live == null || shielded || open() || preTouch != 0 || front == null || !store.active(front) || !tapCouldOpenVideo(front) || size.y <= size.x) return;
+        preTouch = touch;
+        note("locked early, " + why);
+        shield.preLock(bar("status_bar_height"), size.y - bar("navigation_bar_height"));
+        poke(Math.max(20, touch + SURE + 20 - SystemClock.uptimeMillis()));
+        ui.postDelayed(new Runnable() { @Override public void run() { if (preTouch == touch) endPre("gave up waiting"); } }, PRE);
+    }
+
+    private void endPre(final String why) {
+        if (preTouch == 0) return;
+        preTouch = 0;
+        note("early lock off, " + why);
+        ui.post(new Runnable() { @Override public void run() { if (shield != null && !shielded) shield.endPre(); } });
+    }
+
+    /** The last few moves, with times and nothing from the screen. Goes in a report, to see what was too slow. */
+    private final ArrayList<String> trail = new ArrayList<String>();
+    private void note(String what) {
+        synchronized (trail) {
+            trail.add(SystemClock.uptimeMillis() - lastTouch + " ms after touch, on " + place + ": " + what);
+            if (trail.size() > 25) trail.remove(0);
+        }
+    }
+    String trail() { synchronized (trail) { StringBuilder b = new StringBuilder(); for (String x : trail) b.append(x).append('\n'); return b.toString(); } }
 
     private void hurry(long ms) {
         burstUntil = Math.max(burstUntil, SystemClock.uptimeMillis() + ms);
@@ -198,7 +237,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             String app = Rules.appFor(frontPkg);
             if (live == null || shielded || app == null || SystemClock.uptimeMillis() > burstUntil) { bursting = false; return; }
             try { probe(app, frontPkg); } catch (RuntimeException e) { fail(e); }
-            fast.postDelayed(this, 35);
+            fast.postDelayed(this, preTouch != 0 ? 100 : 35);   // Already locked: leave Instagram some air.
         }
     };
 
@@ -278,6 +317,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 // The comments were open. After a touch they may not be, so ask for a full look right away.
                 if (muted) { if (ig) poke(90); return; }
                 hitAt = SystemClock.uptimeMillis();
+                note("player found"); preTouch = 0;
                 int low = size.y - (size.y > size.x ? bar("navigation_bar_height") : 0), high = size.y > size.x ? bar("status_bar_height") : 0;
                 shieldTop = ig ? high : Math.max(high, r.top); shieldBottom = ig ? low : Math.min(low, r.bottom);
                 shielded = true;
@@ -454,6 +494,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         for (String app : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(app)) if (!store.on(part)) s.off.add(part);
         s.inPlayer = xPlayer;
         final Rules.Decision d = Rules.decide(s);
+        if (d.kind != Rules.Kind.ALLOW) { if (!lastWhy.equals(s.app + d.why)) note("look says " + d.why + ", took " + (SystemClock.uptimeMillis() - scanStart)); preTouch = 0; }
+        else if (preTouch != 0) { if (scanStart >= preTouch + SURE) endPre("look says " + d.why); else poke(Math.max(40, preTouch + SURE + 10 - SystemClock.uptimeMillis())); }
         xPlayer = Rules.X.equals(s.app) && d.why.equals("single X video");
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
@@ -596,6 +638,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private void clear() {
         now = new Rules.Decision();
+        if (open() || Rules.appFor(frontPkg) == null) endPre("left");
         if (!shielded) { lastWhy = ""; return; }
         shielded = false; lastWhy = "";
         hush(false);

@@ -11,7 +11,7 @@ final class Report {
     private static final Pattern TAB = Pattern.compile("tab \\d+ of \\d+", Pattern.CASE_INSENSITIVE);
     private static final String[] SAFE = {"home", "reels", "video", "watch", "shorts", "story", "stories", "inbox", "messages",
             "profile", "explore", "search", "friends", "following", "for you", "like", "comment", "share", "shop", "menu", "selected",
-            "bookmarks", "history", "notifications", "grok", "communities", "post", "pause", "play", "mute", "unmute", "edit profile", "followers", "settings", "chat", "back"};
+            "bookmarks", "history", "notifications", "grok", "communities", "post", "pause", "play", "mute", "unmute", "edit profile", "followers", "settings", "chat", "back", "suggested", "send"};
 
     static String safe(String v) {
         if (v.isEmpty()) return "";
@@ -31,7 +31,7 @@ final class Report {
         o.append("app ").append(s.app).append(' ').append(version).append("\nphone ").append(Build.MODEL).append(" android ").append(Build.VERSION.SDK_INT)
                 .append("\nscreen ").append(s.w).append('x').append(s.h).append("\nactivity ").append(s.activity)
                 .append("\ndecision ").append(d.kind).append(" (").append(d.why).append(")\ncame from ").append(s.from).append("\nchecks today ").append(new Store(c).checks()).append(", ").append(new Store(c).busyMs()).append(" ms")
-                .append("\nlast error ").append(new Store(c).error()).append("\n\n");
+                .append("\nlast error ").append(new Store(c).error()).append("\n\nLAST MOVES\n").append(GuardService.live == null ? "" : GuardService.live.trail()).append('\n');
         for (Rules.Node n : s.nodes) {
             int depth = 0;
             for (Rules.Node p = n.parent; p != null; p = p.parent) depth++;

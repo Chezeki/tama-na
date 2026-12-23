@@ -248,6 +248,12 @@ public final class Rules {
         if (inbox == null) inbox = idStarts("action_bar_inbox");
 
         if (reels != null) {
+            // Swiping on from a friend's reel lands on "Suggested". Nobody sent you that one, so back to the chat.
+            if (b("instagram_reels") && (s.from.equals("messages") && title("suggested") || says("send to chat"))) {
+                Decision d = leave("suggested reel", 0, navTop, null, null);
+                d.back = true;
+                return d;
+            }
             if (commentsOpen()) return allow("reel comments");
             if (any("reply_bar_container", "reply_bar_edittext", "sender_username_or_fullname"))
                 return b("instagram_reels") ? lock("reel from a friend", 0, navTop) : allow("reels allowed");
