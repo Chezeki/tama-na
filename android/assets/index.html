@@ -42,6 +42,22 @@ small.wait{color:var(--red);font-weight:600}
 .cat{font-size:17px;margin:32px 0 0;color:var(--soft);font-weight:600}
 .go{border-bottom:1px solid var(--line)}
 #apps .go{min-height:72px}
+.pick i{width:26px;height:26px;border-radius:50%;background:none;border:2.5px solid var(--off)}
+.pick i:after{width:12px;height:12px;left:4.5px;top:4.5px;background:none}
+.pick:active i:after,.pick:active input:checked+i:after{width:12px;left:4.5px}
+.pick input:checked+i{background:none;border-color:var(--on)}
+.pick input:checked+i:after{left:4.5px;background:var(--on)}
+.bank{background:var(--fill);border-radius:18px;padding:20px;margin-top:20px}
+.big{font:800 44px/1.1 Bricolage,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.step{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.step b{flex:1;text-align:center;font:700 24px Bricolage,sans-serif}
+.step button{width:52px;height:48px;border-radius:12px;background:var(--fill);text-align:center;font-size:24px;font-weight:700}
+.btn.hold{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none}
+.btn.hold:before{content:"";position:absolute;inset:0;background:var(--red);opacity:.55;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out}
+.btn.hold.on:before{transform:none;transition:transform 1.2s linear}
+.btn.hold span{position:relative}
+#code{width:100%;font:700 26px Bricolage,sans-serif;letter-spacing:.2em;color:inherit;background:var(--page);border:0;border-radius:12px;padding:12px 16px;margin-top:14px}
+.key{font:600 17px/1.6 ui-monospace,monospace;-webkit-user-select:text;user-select:text}
 .always{background:var(--fill);border-radius:14px;padding:14px 16px;margin-top:24px}
 .ck{display:flex;align-items:center;gap:16px;min-height:72px;border-bottom:1px solid var(--line)}
 .ck>span{flex:1}
@@ -89,6 +105,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
     <div id="apps"></div>
     <h2 class="cat">More</h2>
     <div class="links">
+      <a class="go" href="#time"><span><span class="name">Scroll time</span><small id="timeNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
       <a class="go" href="#how"><span class="name">How it works</span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
       <a class="go" href="#note"><span><span class="name">Note to yourself</span><small id="noteNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
       <a class="go" href="#check"><span><span class="name">App check</span><small id="checkNow"></small></span><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M1.5 1.5l6 6.5-6 6.5"/></svg></a>
@@ -100,6 +117,31 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
 <div id="app" hidden>
   <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1 id="appName"></h1></div></div>
   <main class="in"><p style="padding:20px 0 4px">Switch on what you want blocked.</p><div id="parts"></div><p class="always soft" id="always"></p></main>
+</div>
+
+<div id="time" hidden>
+  <div class="top"><div class="in"><button class="back"><svg viewBox="0 0 9 16" aria-hidden="true"><path d="M7.5 1.5l-6 6.5 6 6.5"/></svg>Back</button><h1>Scroll time</h1></div></div>
+  <main class="in">
+    <p style="padding:20px 0 4px">One hour a day when nothing is blocked.</p>
+    <div class="bank" id="bank" hidden><p class="big" id="clock"></p><p class="soft" id="clockLine"></p>
+      <button class="btn hold" id="go"><span>Hold to start</span></button><button class="btn q" id="stop">Pause</button></div>
+    <div role="radiogroup" aria-label="Scroll time">
+      <label class="sw pick"><span><span class="name">Off</span><small>Always blocked</small></span><input type="radio" name="st" value="off"><i></i></label>
+      <label class="sw pick"><span><span class="name">At night</span><small>Opens by itself, same time every night</small></span><input type="radio" name="st" value="night"><i></i></label>
+      <div class="step" id="hour"><button aria-label="Earlier" data-by="-30">−</button><b id="hourNow"></b><button aria-label="Later" data-by="30">+</button></div>
+      <label class="sw pick"><span><span class="name">Time bank</span><small>Start it when you want, pause to save the rest</small></span><input type="radio" name="st" value="bank"><i></i></label>
+    </div>
+    <p id="wait" style="color:var(--red);font-weight:600;margin-top:16px" role="status"></p>
+    <div id="other" hidden>
+      <h2>Earn an hour from the other app</h2>
+      <p class="soft">Finish everything on today's list and the other app gives you a code. It's worth 1 hour, once a day, on top of your own.</p>
+      <div class="bank"><label for="code" class="name">Today's code</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"><button class="btn" id="use">Add 1 hour</button><p id="codeSay" role="status" style="margin-top:10px;font-weight:600"></p></div>
+      <h2>Connect the other app</h2>
+      <p class="soft">Type this key into the other app once. Keep it to yourself.</p>
+      <p class="key" id="key"></p>
+    </div>
+    <p class="soft" style="margin-top:24px">Your hour comes back at 4 AM. Time you don't use doesn't pile up. New choices start after 10 minutes.</p>
+  </main>
 </div>
 
 <div id="how" hidden>
@@ -125,6 +167,9 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
 
     <h2>Switching off takes 10 minutes</h2>
     <p class="soft">So it's a decision, not a reflex. Hold a switch to start the 10 minutes, and tap it again to cancel. Switching on is instant.</p>
+
+    <h2>Scroll time</h2>
+    <p class="soft">If you want some, set an hour a day at night, or a time bank you start yourself. Everything is blocked again when it runs out. It starts off.</p>
 
     <h2>What it can see</h2>
     <p class="soft">Android warns that Tama Na can read your screen, and that's true. It's how it tells a chat from a feed. It looks, decides and forgets.</p>
@@ -205,9 +250,9 @@ var CATS=[
 ["Web",[
  {id:"browser",name:"Phone browsers",parts:[["browser","Feeds","The same feeds as websites"]]}]]];
 var ALL=[];CATS.forEach(function(c){ALL=ALL.concat(c[1])});
-if(!window.App){var demo={enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram_feed:true,instagram_reels:true,instagram_explore:true,instagram_saved:false,instagram_stories:false,tiktok:true,youtube:true,facebook:true,facebook_feed:false,facebook_stories:false,x_home:true,x_explore:true,x_notifications:true,x_videos:true,browser:true},health:{instagram:{version:"412.0.0.35",state:/bad/.test(location.search)?"bad":"ok"},tiktok:{version:"43.1.2",state:"ok"},youtube:{version:"21.50.4",state:"new"},facebook:{version:"540.0.0.44",state:"ok"},x:{version:"12.9.0",state:"ok"}},checks:1240,busy:38000,left:{},note:"",report:/bad/.test(location.search),
+if(!window.App){var demo={scroll:{mode:/night/.test(location.search)?"night":/bank/.test(location.search)?"bank":"off",at:1260,pending:0,open:0,left:/bank/.test(location.search)?36e5:0,running:false,mine:/mine/.test(location.search),key:"K7QM-2XRP-9FWA-HD3T"},enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram_feed:true,instagram_reels:true,instagram_explore:true,instagram_saved:false,instagram_stories:false,tiktok:true,youtube:true,facebook:true,facebook_feed:false,facebook_stories:false,x_home:true,x_explore:true,x_notifications:true,x_videos:true,browser:true},health:{instagram:{version:"412.0.0.35",state:/bad/.test(location.search)?"bad":"ok"},tiktok:{version:"43.1.2",state:"ok"},youtube:{version:"21.50.4",state:"new"},facebook:{version:"540.0.0.44",state:"ok"},x:{version:"12.9.0",state:"ok"}},checks:1240,busy:38000,left:{},note:"",report:/bad/.test(location.search),
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
-window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},buzz:function(){},startReport:function(){return true},shareReport:function(){}}}
+window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},buzz:function(){},scrollMode:function(m,a){demo.scroll.mode=m;demo.scroll.at=(a+1440)%1440;demo.scroll.pending=m==="off"?0:6e5;demo.scroll.left=0},scrollStart:function(g){demo.scroll.running=g;demo.scroll.open=g?demo.scroll.left:0},redeem:function(c){if(c!=="123456")return"wrong";demo.scroll.left+=36e5;return"ok"},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}
 function many(n,one,more){return n+" "+(n===1?one:more)}
 function sw(k,name,line){return'<label class="sw"><span><span class="name">'+name+'</span><small data-l="'+k+'" data-t="'+line+'"></small></span><input type="checkbox" role="switch" aria-label="'+name+'" data-a="'+k+'"><i></i></label>'}
@@ -220,21 +265,33 @@ var l=document.querySelector('[data-a="'+a+'"]').parentNode;l.classList.remove("
 function blocking(a){var s=JSON.parse(App.state());return s.apps[a]&&!(s.left[a]>0)}
 function drop(){if(!hold)return;clearTimeout(hold.t);hold.row.classList.remove("hold");hold=null;refresh()}
 document.addEventListener("pointerdown",function(e){held=false;drop();var row=e.target.closest(".sw");if(!row||e.button||!e.isPrimary)return;
-var a=row.querySelector("input").dataset.a;if(!blocking(a))return;
+var a=row.querySelector("input").dataset.a;if(!a||!blocking(a))return;
 hint="";row.classList.add("hold");hold={row:row,a:a,t:setTimeout(function(){held=true;drop();App.buzz();flip(a)},1200)};refresh()});
 ["pointerup","pointercancel"].forEach(function(n){document.addEventListener(n,drop)});
 document.addEventListener("pointermove",function(e){if(hold&&document.elementFromPoint(e.clientX,e.clientY)&&!hold.row.contains(document.elementFromPoint(e.clientX,e.clientY)))drop()});
 document.addEventListener("contextmenu",function(e){if(e.target.closest(".sw"))e.preventDefault()});
-document.addEventListener("click",function(e){var row=e.target.closest(".sw");if(!row||e.target.tagName==="INPUT")return;var a=row.querySelector("input").dataset.a;
+document.addEventListener("click",function(e){var row=e.target.closest(".sw");if(!row||e.target.tagName==="INPUT")return;var a=row.querySelector("input").dataset.a;if(!a)return;
 if(held){held=false;e.preventDefault()}else if(blocking(a)){e.preventDefault();hint=a;clearTimeout(hintTimer);hintTimer=setTimeout(function(){hint="";refresh()},2500);refresh()}});
 document.addEventListener("change",function(e){var a=e.target.dataset&&e.target.dataset.a;if(a)flip(a)});
+// Scroll time. Starting takes a hold, like everything that lets feeds through.
+var goTimer;
+function goUp(){clearTimeout(goTimer);$("go").classList.remove("on");$("go").firstChild.textContent="Hold to start"}
+function goNow(){goUp();App.buzz();App.scrollStart(true);refresh()}
+$("go").addEventListener("pointerdown",function(e){if(e.button)return;goUp();$("go").classList.add("on");$("go").firstChild.textContent="Keep holding";goTimer=setTimeout(goNow,1200)});
+["pointerup","pointercancel","pointerleave"].forEach(function(n){$("go").addEventListener(n,goUp)});
+$("go").addEventListener("contextmenu",function(e){e.preventDefault()});
+$("go").addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();goNow()}});
+$("stop").onclick=function(){App.scrollStart(false);refresh()};
+document.querySelectorAll("[name=st]").forEach(function(r){r.onchange=function(){App.scrollMode(this.value,JSON.parse(App.state()).scroll.at);refresh()}});
+document.querySelectorAll("[data-by]").forEach(function(b){b.onclick=function(){App.scrollMode("night",JSON.parse(App.state()).scroll.at+ +b.dataset.by);refresh()}});
+$("use").onclick=function(){var r=App.redeem($("code").value);if(r==="ok")$("code").value="";$("codeSay").textContent={ok:"1 hour added. Nice work today.",used:"You already used that one. Come back tomorrow.",wait:"Too many tries. Wait 10 minutes."}[r]||"That's not today's code. Check it in the other app.";$("codeSay").style.color=r==="ok"?"":"var(--red)";refresh()};
 $("text").addEventListener("input",function(){App.setNote(this.value)});
 $("cap").onclick=function(){$("say").textContent=App.startReport()?"Now open the screen that got through and tap the yellow button.":"Turn Tama Na on in accessibility settings first."};
 $("share").onclick=function(){App.shareReport()};
 function page(){var p=location.hash.slice(1),one=ALL.filter(function(a){return p==="app-"+a.id&&a.parts.length>1})[0];
 if(one){p="app";$("appName").textContent=one.name;$("always").textContent=one.always;$("parts").innerHTML=one.parts.map(function(x){return sw(x[0],x[1],x[2])}).join("")}
-else if(!/^(how|check|note|help)$/.test(p))p="home";
-["home","app","how","check","note","help"].forEach(function(x){$(x).hidden=x!==p});scrollTo(0,0);refresh()}
+else if(!/^(time|how|check|note|help)$/.test(p))p="home";
+["home","app","time","how","check","note","help"].forEach(function(x){$(x).hidden=x!==p});scrollTo(0,0);refresh()}
 document.querySelectorAll(".back").forEach(function(b){b.onclick=function(){history.length>1?history.back():location.hash=""}});
 var timer;
 function refresh(){clearTimeout(timer);if(document.hidden)return;
@@ -246,10 +303,21 @@ x.className=l>0||h?"wait":"";x.textContent=l>0?"Off in "+wait(l)+". Tap to cance
 ALL.forEach(function(a){var live=a.parts.filter(function(p){return s.apps[p[0]]}),soon=a.parts.filter(function(p){return s.left[p[0]]>0})[0],x=document.querySelector('[data-sum="'+a.id+'"]');
 if(live.length&&a.id!=="browser")on++;pending=pending||!!soon;if(!x)return;
 x.className=soon?"wait":"";x.textContent=soon?soon[1]+" off in "+wait(s.left[soon[0]]):live.length?"Blocking "+live.map(function(p){return p[1].toLowerCase()}).join(", "):"Nothing blocked"});
+var T=s.scroll,open=T.open>0;pending=pending||open||T.pending>0;
+function span(l){var m=Math.ceil(l/60000);return m>=60?many(Math.floor(m/60),"hour","hours")+(m%60?" "+m%60+" min":""):m+" min"}
+function hourOf(a){a=(a+1440)%1440;return(Math.floor(a/60)%12||12)+":"+String(a%60).padStart(2,"0")+(a<720?" AM":" PM")}
+$("timeNow").textContent=open?wait(T.open)+" left":T.pending?"Starts in "+wait(T.pending):T.left>0?span(T.left)+" to use today":T.mode==="night"?"Every night at "+hourOf(T.at):T.mode==="bank"?"Used up for today":"Off";
+document.querySelectorAll("[name=st]").forEach(function(r){r.checked=r.value===T.mode});
+$("hour").hidden=T.mode!=="night";$("hourNow").textContent=hourOf(T.at);
+$("bank").hidden=!(open||T.left>0||T.mode==="bank"&&!T.pending);$("clock").textContent=open?wait(T.open):T.left>0?span(T.left):"All used";
+$("clockLine").textContent=open?"Feeds are open. Everything is blocked again when this runs out.":T.left>0?"to use today":"A new hour comes at 4 AM.";
+$("go").hidden=open||!(T.left>0);$("stop").hidden=!T.running;
+$("wait").textContent=T.pending?"This starts in "+wait(T.pending)+".":"";
+$("other").hidden=!T.mine;$("key").textContent=T.key||"";
 $("setup").hidden=s.enabled;$("apps").hidden=!s.enabled;
 $("where").textContent=s.samsung?"under Installed apps":"in the list";
 $("head").textContent=!s.enabled?"Three steps and you're set.":!on?"Everything is switched off.":t.feeds+t.swipes===0?"Nothing to stop yet today.":"Stopped "+many(t.feeds,"feed","feeds")+" and "+many(t.swipes,"swipe","swipes")+" today.";
-$("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":on?"On guard in "+many(on,"app","apps"):"Switch one on below.";
+$("status").textContent=!s.enabled?"Not on yet":!s.running?"Restarting. If this stays, turn it off and on in accessibility settings.":open?"Scroll time: "+wait(T.open)+" left":on?"On guard in "+many(on,"app","apps"):"Switch one on below.";
 $("work").textContent=s.checks?"So far today: "+many(s.checks,"check","checks")+", "+(s.busy<60000?many(Math.max(1,Math.round(s.busy/1000)),"second","seconds"):many(Math.round(s.busy/60000),"minute","minutes"))+" of work in all.":"No checks yet today.";
 var H=s.health||{},NM={instagram:"Instagram",tiktok:"TikTok",youtube:"YouTube",facebook:"Facebook",x:"X"},bad=[],fresh=0;
 $("list").innerHTML="";Object.keys(NM).forEach(function(k){var h=H[k];if(!h)return;var st=h.state==="ok"?"Working":h.state==="bad"?"Needs a fix":h.state==="new"?"Updated, open it to check":"Open it once to check";

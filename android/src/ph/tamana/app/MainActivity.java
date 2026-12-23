@@ -72,11 +72,15 @@ public final class MainActivity extends Activity {
             JSONObject apps = new JSONObject(), left = new JSONObject();
             for (String app : new String[]{Rules.IG, Rules.FB, Rules.X, Rules.TT, Rules.YT, Rules.WEB})
                 for (String a : Rules.parts(app)) { apps.put(a, store.on(a)); left.put(a, store.left(a)); }
-            return new JSONObject().put("enabled", enabled()).put("running", GuardService.live != null).put("apps", apps).put("left", left).put("health", health()).put("checks", store.checks()).put("busy", store.busyMs())
+            return new JSONObject().put("enabled", enabled()).put("running", GuardService.live != null).put("apps", apps).put("left", left).put("scroll", store.scroll()).put("health", health()).put("checks", store.checks()).put("busy", store.busyMs())
                     .put("note", store.note()).put("week", store.week()).put("report", store.report().length() > 0).put("error", store.error().length() > 0)
                     .put("android", Build.VERSION.SDK_INT).put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER)).toString();
         }
         @JavascriptInterface public void setApp(String app, boolean on) { store.setOn(app, on); }
+        @JavascriptInterface public void scrollMode(String mode, int at) { store.scrollMode(mode, at); tell(); }
+        @JavascriptInterface public void scrollStart(boolean go) { store.scrollStart(go); tell(); }
+        @JavascriptInterface public String redeem(String code) { String out = store.redeem(code); tell(); return out; }
+        private void tell() { GuardService g = GuardService.live; if (g != null) g.recheck(); }
         @JavascriptInterface public void buzz() { web.post(new Runnable() { @Override public void run() { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); } }); }
         @JavascriptInterface public void setNote(String n) { store.setNote(n); }
         @JavascriptInterface public void openAccessibility() { go(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }

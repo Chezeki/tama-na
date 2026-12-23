@@ -301,7 +301,9 @@ final class Shield {
         try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { return; }
         ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, 60);
         v.removeCallbacks(v.back);
-        v.postDelayed(v.back, 60 + ms + 140);
+        // Once the finger is down below, Android keeps that touch there, so the lock can return before it lifts.
+        v.sentX = x; v.sentY = y; v.sentAt = SystemClock.uptimeMillis();
+        v.postDelayed(v.back, 60 + 90);
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -373,7 +375,7 @@ final class Shield {
         private boolean sideways;
         boolean rowMoves, ghost, isFloor;
         RectF hole;
-        float ghostX, ghostY; long ghostUntil;
+        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
             own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -391,6 +393,8 @@ final class Shield {
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
                 ghost = SystemClock.uptimeMillis() < ghostUntil && Math.abs(e.getRawX() - ghostX) < 4 && Math.abs(e.getRawY() - ghostY) < 4;
+            // Our own tap came back up because the phone was slow. Drop it, or it would go round and round.
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && SystemClock.uptimeMillis() - sentAt < 400 && Math.abs(e.getRawX() - sentX) < 1.5f && Math.abs(e.getRawY() - sentY) < 1.5f) ghost = true;
             if (ghost) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:

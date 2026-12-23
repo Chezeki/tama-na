@@ -13,7 +13,9 @@ import org.json.JSONObject;
 final class Store {
     private final SharedPreferences p;
     private final int build;
-    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; split(); }
+    /** the maker's own build, which can also earn scroll time from the other app. Everyone else's never shows it. */
+    final boolean mine;
+    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; String v = ""; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { } build = b; mine = v.endsWith("-other"); split(); }
 
     static final long WAIT = 10 * 60 * 1000;
 
@@ -49,6 +51,68 @@ final class Store {
 
     /** Milliseconds until it switches off, or 0 when nothing is pending. */
     long left(String app) { return Math.max(0, p.getLong("off_" + app, 0) - System.currentTimeMillis()); }
+
+    // ---- scroll time. The screen and the guard each have a Store, so they share one lock.
+    private static final Object CLOCK = new Object();
+
+    private ScrollTime clock() {
+        ScrollTime t = new ScrollTime(java.util.TimeZone.getDefault());
+        t.mode = p.getString("st_mode", "off"); t.at = p.getInt("st_at", 21 * 60); t.ready = p.getLong("st_ready", 0);
+        t.day = p.getLong("st_day", 0); t.used = p.getLong("st_used", 0); t.extra = p.getLong("st_extra", 0);
+        t.since = p.getLong("st_since", 0); t.lastCode = p.getString("st_code", "");
+        return t;
+    }
+    private void keep(ScrollTime t) {
+        p.edit().putString("st_mode", t.mode).putInt("st_at", t.at).putLong("st_ready", t.ready).putLong("st_day", t.day).putLong("st_used", t.used)
+                .putLong("st_extra", t.extra).putLong("st_since", t.since).putString("st_code", t.lastCode).apply();
+    }
+    /** When the current scroll time ends, or 0 when feeds are blocked as usual. */
+    long openUntil() {
+        synchronized (CLOCK) {
+            if (p.getString("st_mode", "off").equals("off") && p.getLong("st_extra", 0) == 0) return 0;
+            ScrollTime t = clock();
+            long since = t.since, end = t.openUntil(System.currentTimeMillis());
+            if (since != t.since) keep(t);
+            return end;
+        }
+    }
+    void scrollMode(String mode, int at) { synchronized (CLOCK) { ScrollTime t = clock(); t.choose(mode, at, System.currentTimeMillis()); keep(t); } }
+    void scrollStart(boolean go) { synchronized (CLOCK) { ScrollTime t = clock(); if (go) t.start(System.currentTimeMillis()); else t.pause(System.currentTimeMillis()); keep(t); } }
+    JSONObject scroll() throws Exception {
+        synchronized (CLOCK) {
+            ScrollTime t = clock();
+            long now = System.currentTimeMillis(), end = t.openUntil(now);
+            JSONObject o = new JSONObject().put("mode", t.mode).put("at", t.at).put("pending", t.pending(now)).put("open", end == 0 ? 0 : end - now)
+                    .put("left", t.left(now)).put("running", t.since > 0);
+            return mine ? o.put("mine", true).put("key", key()) : o;
+        }
+    }
+    /** Shared with the other app by typing it in there once. Made on this phone and never sent anywhere. */
+    private String key() {
+        String k = p.getString("st_key", "");
+        if (k.isEmpty()) {
+            String abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            java.security.SecureRandom r = new java.security.SecureRandom();
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 16; i++) b.append(i > 0 && i % 4 == 0 ? "-" : "").append(abc.charAt(r.nextInt(abc.length())));
+            p.edit().putString("st_key", k = b.toString()).apply();
+        }
+        return k;
+    }
+    /** "ok", "used", "wrong", or "wait" after five wrong tries in a row. */
+    String redeem(String typed) {
+        if (!mine) return "wrong";
+        synchronized (CLOCK) {
+            long now = System.currentTimeMillis();
+            if (now < p.getLong("st_block", 0) && p.getLong("st_block", 0) - now <= WAIT) return "wait";
+            ScrollTime t = clock();
+            String out = t.redeem(key(), typed == null ? "" : typed, now);
+            keep(t);
+            int miss = out.equals("wrong") ? p.getInt("st_miss", 0) + 1 : 0;
+            p.edit().putInt("st_miss", miss % 5).putLong("st_block", miss == 5 ? now + WAIT : 0).apply();
+            return out;
+        }
+    }
 
     String note() { return p.getString("note", ""); }
     void setNote(String v) { p.edit().putString("note", v == null ? "" : v.length() > 140 ? v.substring(0, 140) : v).apply(); }
