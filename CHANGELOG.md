@@ -1,5 +1,10 @@
 # Changes
 
+## 2.0.2
+
+- Instagram: Saved is left alone. There is still a Saved switch if you want it blocked, and it starts off
+- The PC version works the same as 1.5
+
 ## 2.0.1
 
 - Instagram: a reel opened from Saved no longer swipes on to the next one

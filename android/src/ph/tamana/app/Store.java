@@ -34,6 +34,8 @@ final class Store {
 
     /** Instagram and X used to have one switch each. Hand its setting down to the new ones. */
     private void split() {
+        // Saved was blocked for a day by default. It is people's own collection, so start it off again.
+        if (!p.getBoolean("saved_free", false)) p.edit().putBoolean("saved_free", true).remove("on_instagram_saved").remove("off_instagram_saved").apply();
         if (p.getBoolean("split", false)) return;
         SharedPreferences.Editor e = p.edit().putBoolean("split", true);
         for (String app : new String[]{Rules.IG, Rules.X})

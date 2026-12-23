@@ -234,7 +234,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         Point size = this.size;
         if (size.y == 0) return;
         boolean ig = Rules.IG.equals(app);
-        boolean reels = !ig || store.on("instagram_reels") || store.on("instagram_saved") || store.on("instagram_explore");
+        boolean ownSaved = ig && from.equals("saved") && !store.on("instagram_saved");
+        boolean reels = !ownSaved && (!ig || store.on("instagram_reels") || store.on("instagram_saved") || store.on("instagram_explore"));
         if (reels) for (String id : Rules.players(app)) {
             List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id);
             if (hits == null) continue;
