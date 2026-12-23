@@ -49,6 +49,8 @@ public class RulesTest {
         screen("instagram"); igTabs("search_tab"); add("clips_viewer_view_pager", 0, 0, 1440, 2800); is("IG reel opened from Explore", Kind.LOCK, "single reel");
         screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); tray(500, 900); is("IG inbox", Kind.ALLOW, "messages");
         screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); add("clips_video_container", 300, 900, 1000, 2000); is("IG chat with a reel bubble", Kind.ALLOW, "chat");
+        screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); add("clips_viewer_view_pager", 200, 900, 1100, 2100); d = is("IG reel still growing out of the chat", Kind.ALLOW, "chat"); check("keeps the lock for now", Rules.opening(d));
+        screen("instagram"); s.from = "messages"; add("clips_viewer_view_pager", 0, 0, 1440, 2800); d = is("IG friend's reel before its reply bar loads", Kind.LOCK, "single reel"); s.off.add("instagram_saved"); s.from = ""; is("IG reel from a link in another app", Kind.LOCK, "single reel");
         screen("instagram"); igTabs("feed_tab"); add("reel_viewer_root", 0, 0, 1440, 3120); is("IG story", Kind.ALLOW, "story");
         screen("instagram"); igTabs("search_tab"); add("action_bar_search_edit_text", 0, 120, 1440, 280); d = is("IG Explore", Kind.LOCK, "Explore"); check("search bar stays free", d.top == 280 && d.bottom == 2800);
         s.nodes.get(s.nodes.size() - 1).focused = true; is("IG typing a search", Kind.ALLOW, "searching");

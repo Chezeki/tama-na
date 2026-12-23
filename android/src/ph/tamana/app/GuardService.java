@@ -42,6 +42,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private volatile long lastChat = -100000;
     private volatile String lastPkg = "";
     private boolean chatPass;
+    private volatile long openUntil;   // Scroll time: until then, do nothing at all.
+    private long warnedFor;
     private String lastWhy = "", from = "";
     private volatile int shieldTop, shieldBottom;
     private volatile long rest = GAP;
@@ -83,9 +85,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         store = new Store(this);
         homeLook = store.home();
         shield = new Shield(this, this);
-        thread = new HandlerThread("scan"); thread.start();
+        thread = new HandlerThread("scan", android.os.Process.THREAD_PRIORITY_DISPLAY); thread.start();
         scanner = new Handler(thread.getLooper());
-        fastThread = new HandlerThread("probe"); fastThread.start();
+        fastThread = new HandlerThread("probe", android.os.Process.THREAD_PRIORITY_DISPLAY); fastThread.start();
         fast = new Handler(fastThread.getLooper());
         shield.watch(true);
         power = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -129,8 +131,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
             }
         }
         if (app == null && !full) return;   // Any other app: look no further.
+        if (open()) return;
         boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
-        if (app != null && !shielded && (opened || !touchSeen) && Rules.players(app).length > 0) probeSoon(app, pkg);
+        // A reel can take a few seconds to load after the tap, so keep an eye out while the page is still changing.
+        boolean late = app != null && !bursting && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 6000;
+        if (app != null && !shielded && (opened || !touchSeen || late) && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             if (app != null) { lastScroll = SystemClock.uptimeMillis(); if (tapCouldOpenVideo(app)) scrollSeen = true; }
             pageTurned(e);
@@ -151,6 +156,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     @Override public void touched() {
         lastTouch = SystemClock.uptimeMillis();
         touchSeen = true;
+        if (open()) return;
         poke(GAP);
         String app = front;
         if (shielded || app == null) return;
@@ -209,6 +215,31 @@ public final class GuardService extends AccessibilityService implements Shield.H
         ui.post(new Runnable() { @Override public void run() { if (live != null) shield.watch(full); } });
     }
 
+    private boolean open() { return System.currentTimeMillis() < openUntil; }
+
+    /** Scroll time was started, paused or changed. */
+    void recheck() { openUntil = 0; poke(0); }
+
+    /** During scroll time nothing is read or blocked. Come back five minutes before the end, and at the end. */
+    private boolean resting() {
+        long was = openUntil, t = System.currentTimeMillis();
+        openUntil = store.openUntil();
+        if (openUntil <= t) {
+            openUntil = 0;
+            if (was > 0 && warnedFor == was) say("Scroll time is up. Tama na.");
+            return false;
+        }
+        long left = openUntil - t;
+        if (left <= 5 * 60000 && left > 60000 && warnedFor != openUntil) { warnedFor = openUntil; say(Math.max(1, Math.round(left / 60000f)) + " minutes of scroll time left."); }
+        setGuard(null); clear();
+        poke(left > 5 * 60000 ? left - 5 * 60000 : left + 20);
+        return true;
+    }
+
+    private void say(final String line) {
+        ui.post(new Runnable() { @Override public void run() { if (live != null) Toast.makeText(GuardService.this, line, Toast.LENGTH_LONG).show(); } });
+    }
+
     private boolean active(String app) {
         return app != null && store.active(app);
     }
@@ -228,7 +259,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
      * lock at once, and let the full scan decide what it really is.
      */
     private void probe(String app, String pkg) {
-        if (shielded || !store.active(app)) return;
+        if (shielded || open() || !store.active(app)) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
         Point size = this.size;
@@ -243,7 +274,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 final Rect r = new Rect(); n.getBoundsInScreen(r);
                 // Instagram grows the player from the chat bubble, so catch it while it is still small.
                 if (!n.isVisibleToUser() || r.height() < size.y * (ig ? 0.2f : 0.5f) || !ig && ( r.width() < size.x * 0.6f || r.left > size.x * 0.4f || r.right < size.x * 0.6f)) continue;
-                if (muted || shielded) return;
+                if (shielded) return;
+                // The comments were open. After a touch they may not be, so ask for a full look right away.
+                if (muted) { if (ig) poke(90); return; }
                 hitAt = SystemClock.uptimeMillis();
                 int low = size.y - (size.y > size.x ? bar("navigation_bar_height") : 0), high = size.y > size.x ? bar("status_bar_height") : 0;
                 shieldTop = ig ? high : Math.max(high, r.top); shieldBottom = ig ? low : Math.min(low, r.bottom);
@@ -402,6 +435,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     }
 
     private void look() {
+        if (resting()) return;
         Rules.Screen s = read();
         // Between two screens there is briefly no window to read. Don't drop a lock that only just went up.
         if (s == null && front == null && shielded && SystemClock.uptimeMillis() - hitAt < 800) { poke(60); return; }
@@ -426,6 +460,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
             // This scan began before the player appeared, so its answer is already old.
             if (hitAt >= scanStart) { poke(0); return; }
             // A fresh scan says this player is fine (comments are open, for example). Don't lock it again.
+            // But a reel that is still growing out of its chat bubble looks like a chat for a moment. Hold on to the lock until it settles.
+            if (Rules.IG.equals(s.app) && Rules.opening(d) && SystemClock.uptimeMillis() - hitAt < 900) { poke(70); return; }
             muted = true;
         }
         hitAt = 0;
@@ -597,6 +633,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean entered = app != null && (front == null || !pkg.equals(frontPkg));
         front = app; frontPkg = pkg;
         // Just opened: nobody has touched it yet, but this is exactly when the feed shows up.
+        // Opened from a link in another chat app: where they were on Instagram last time says nothing about this reel.
+        if (entered && Rules.IG.equals(app) && SystemClock.uptimeMillis() - lastChat < 6000) from = "";
         if (entered) { lastTouch = SystemClock.uptimeMillis(); if (Rules.players(app).length > 0) hurry(2500); }
         setFull(app != null);
         if (app == null) return null;

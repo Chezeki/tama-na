@@ -38,9 +38,13 @@ jobs:
           if gh release view "v$VERSION" > /dev/null 2>&1; then echo "v$VERSION is already out."; exit 0; fi
           printf '%s' "$KEY_BASE64" | base64 -d > "$RUNNER_TEMP/key.jks"
           KEY="$RUNNER_TEMP/key.jks" android/build.sh
+          MINE=1 KEY="$RUNNER_TEMP/key.jks" android/build.sh
           rm "$RUNNER_TEMP/key.jks"
           mkdir -p dist
           cp android/out/TamaNa.apk "dist/TamaNa-$VERSION.apk"
           cp -r pc TamaNa-PC && zip -qr "dist/TamaNa-PC-$VERSION.zip" TamaNa-PC
           NOTES=$(awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md)
           gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Tama Na $VERSION" --notes "$NOTES"
+          # Joshua's own version. Marked as a pre-release, so nobody else is offered it.
+          cp android/out/TamaNa-Capri.apk "TamaNa-Capri-$VERSION.apk"
+          gh release create "v$VERSION-capri" "TamaNa-Capri-$VERSION.apk" --prerelease --target "$GITHUB_SHA" --title "Tama Na Capri $VERSION" --notes "Same as $VERSION, plus scroll time earned from Capri. It does nothing extra without Capri."

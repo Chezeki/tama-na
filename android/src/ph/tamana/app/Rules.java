@@ -159,6 +159,12 @@ public final class Rules {
     private static final Set<String> BLANK = new HashSet<String>(Arrays.asList(
             "nothing to block", "no video", "no Shorts", "other app", "too small to shield"));
 
+    private static final Set<String> OPENING = new HashSet<String>(Arrays.asList(
+            "chat", "messages", "profile", "page under profile", "posts on a profile", "nothing to block"));
+
+    /** The page a reel opens from. Seen just after a player showed up, it only means the reel isn't full size yet. */
+    public static boolean opening(Decision d) { return OPENING.contains(d.why); }
+
     /** We could not name this screen. Fine now and then, a bad sign if it is all we ever see. */
     public static boolean blank(Decision d) { return BLANK.contains(d.why); }
 

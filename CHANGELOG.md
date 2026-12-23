@@ -1,5 +1,12 @@
 # Changes
 
+## 2.2
+
+- New: Scroll time, in More. One hour a day when nothing is blocked, either at a set time every night or from a time bank you start and pause yourself. It starts off
+- Instagram: closed gaps that let you swipe past a reel a friend sent: while it opens, right after a tap, when it loads slowly, and after closing the comments
+- Quicker reactions, and no work at all during scroll time
+- The PC version works the same as 1.5
+
 ## 2.1
 
 - Hold a switch to turn a block off. It fills up while you hold and drains if you let go, then the 10 minutes start. Turning a block on, or cancelling, is still one tap
