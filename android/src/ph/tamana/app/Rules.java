@@ -16,6 +16,16 @@ import java.util.regex.Pattern;
 public final class Rules {
     public static final String IG = "instagram", TT = "tiktok", YT = "youtube", FB = "facebook", WEB = "browser", X = "x";
 
+    /** Every switch, by app. TikTok, YouTube and browsers have just the one. */
+    public static String[] parts(String app) {
+        if (IG.equals(app)) return new String[]{"instagram_feed", "instagram_reels", "instagram_explore", "instagram_saved", "instagram_stories"};
+        if (FB.equals(app)) return new String[]{"facebook", "facebook_feed", "facebook_stories"};
+        if (X.equals(app)) return new String[]{"x_home", "x_explore", "x_notifications", "x_videos"};
+        return new String[]{app};
+    }
+    /** Switches that start off. */
+    public static final Set<String> OPTIONAL = new HashSet<String>(Arrays.asList("instagram_stories", "facebook_feed", "facebook_stories"));
+
     public static String appFor(String pkg) {
         if (pkg == null) return null;
         switch (pkg) {
@@ -106,8 +116,8 @@ public final class Rules {
         public boolean noStories;
         /** X only: a video was open a moment ago. Its buttons fade away, but it is still a video. */
         public boolean inPlayer;
-        /** Facebook has two switches: the wall and the reels. */
-        public boolean wallBlocked = true, reelsBlocked = true;
+        /** Switches that are off right now. */
+        public Set<String> off = new HashSet<String>(Arrays.asList("instagram_stories", "facebook_stories"));
         public int barBottom;
         public List<Node> nodes = new ArrayList<Node>();
     }
@@ -195,12 +205,15 @@ public final class Rules {
         return new String[0];
     }
 
+    /** Is this switch on? */
+    private boolean b(String part) { return !s.off.contains(part); }
+
     private int[] guard() {
         if (X.equals(s.app)) return xGuard();
         Node n = null;
-        if (IG.equals(s.app)) n = id("clips_tab");
+        if (IG.equals(s.app)) n = b("instagram_reels") ? id("clips_tab") : null;
         else if (YT.equals(s.app)) n = bottomTab("Shorts");
-        else if (FB.equals(s.app) && s.reelsBlocked)
+        else if (FB.equals(s.app) && b("facebook"))
             for (Node x : s.nodes)
                 if (onScreen(x) && x.desc.startsWith("Reels") && TAB.matcher(x.desc.trim()).find()) { n = x; break; }
         if (n == null || isSelected(n) || n.w() > s.w * 0.4 || n.h() > s.h * 0.12 || s.keyboardTop < n.b) return null;
@@ -215,7 +228,12 @@ public final class Rules {
     private Decision instagram() {
         // In Instagram's own code "reel" means a story and "clips" means a Reel. Yes, really.
         if (any("reel_viewer_root", "reel_viewer_media_container", "reel_viewer_header_container",
-                "reel_viewer_message_composer", "story_viewer_container")) return allow("story");
+                "reel_viewer_message_composer", "story_viewer_container")) {
+            if (!b("instagram_stories")) return allow("story");
+            Decision d = leave("Instagram story", 0, s.h, null, null);
+            d.back = true;
+            return d;
+        }
 
         Node reels = tall("clips_viewer_view_pager", "root_clips_layout", "clips_swipe_container",
                 "clips_video_container", "clips_media_component", "clips_single_media_component");
@@ -226,33 +244,42 @@ public final class Rules {
         if (reels != null) {
             if (hasIdPart("comment_thread") || hasIdPart("comment_composer")) return allow("reel comments");
             if (any("reply_bar_container", "reply_bar_edittext", "sender_username_or_fullname"))
-                return lock("reel from a friend", 0, navTop);
-            if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
+                return b("instagram_reels") ? lock("reel from a friend", 0, navTop) : allow("reels allowed");
+            if (selected("clips_tab") && b("instagram_reels")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
             int tray = trayBottom();
-            if (selected("feed_tab") && tray > 0) return floor(hold(cover("home feed", tray, navTop, inbox), topBar()), navTop);
-            return lock("single reel", 0, navTop);
+            if (selected("feed_tab") && tray > 0 && b("instagram_feed")) return home(tray, navTop, inbox);
+            // Which switch this reel belongs to depends on where it was opened.
+            String part = s.from.equals("saved") ? "instagram_saved" : s.from.equals("Explore") ? "instagram_explore" : "instagram_reels";
+            return b(part) ? lock("single reel", 0, navTop) : allow("reels allowed");
         }
-        if (selected("clips_tab")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
+        if (selected("clips_tab") && b("instagram_reels")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
 
         if (any("direct_thread_header", "direct_thread_list", "row_thread_composer_container",
                 "row_thread_composer_edittext", "message_composer_bar")) return allow("chat");
         if (any("direct_inbox_action_bar", "inbox_refreshable_thread_list_recyclerview") || selected("direct_tab"))
             return allow("messages");
-        if (selected("profile_tab") || any("profile_header_container", "row_profile_header",
-                "profile_tabs_container", "profile_header_fixed_list")) return allow("profile");
+        Node back = id("action_bar_button_back");
+        if (any("profile_header_container", "row_profile_header", "profile_tabs_container", "profile_header_fixed_list")) return allow("profile");
         if (any("follow_list_container", "unified_follow_list_tab_layout")) return allow("follower list");
 
-        // A post someone sent you, or one tapped in Explore, sits on top of an endless list of more posts.
-        boolean post = id("action_bar_button_back") != null && any("row_feed_photo_profile_name", "row_feed_button_like",
+        // One post someone sent you, or one tapped in Explore or Saved, sits on top of an endless list of more posts.
+        boolean post = back != null && any("row_feed_photo_profile_name", "row_feed_button_like",
                 "row_feed_view_group_buttons", "row_feed_profile_header", "row_feed_photo_profile_imageview");
         if (post) {
             if (hasIdPart("comment_thread") || hasIdPart("comment_composer")) return allow("post comments");
-            if (s.from.equals("profile")) return allow("posts on a profile");
-            if (s.from.equals("messages") || s.from.equals("Explore") || s.from.equals("single post") || selected("search_tab"))
-                return lock("single post", bottomOf(s.h * 10 / 100, "action_bar_container"), navTop);
+            String part = s.from.equals("messages") ? "instagram_feed" : s.from.equals("saved") ? "instagram_saved"
+                    : s.from.equals("Explore") || selected("search_tab") && !s.from.equals("profile") ? "instagram_explore" : null;
+            if (part != null && b(part)) return lock("single post", bottomOf(s.h * 10 / 100, "action_bar_container"), navTop);
+            return allow("posts on a profile");
         }
 
+        // Saved is opened from your profile, so the profile button stays lit. Tell them apart by the page itself.
+        if (title("saved", "all posts", "saved posts", "saved reels") || hasIdPart("saved_collection") || hasIdPart("save_collection") || hasIdPart("saved_home"))
+            return allow("saved");
+        if (selected("profile_tab")) return allow(back == null ? "profile" : "page under profile");
+
         if (selected("search_tab")) {
+            if (!b("instagram_explore")) return allow("Explore allowed");
             Node box = first(id("action_bar_search_edit_text"), id("row_search_edit_text"));
             if (box != null && box.focused || any("row_search_user_username", "row_search_user_fullname"))
                 return allow("searching");
@@ -265,8 +292,11 @@ public final class Rules {
         boolean feedChrome = any("main_feed_action_bar", "title_logo");
         if (feedChrome || selected("feed_tab") && id("action_bar_button_back") == null) {
             // Stories on top, nothing below them, and the page can't be dragged.
+            if (!b("instagram_feed")) return allow("home allowed");
+            // No feed and no stories leaves nothing on this page.
+            if (b("instagram_stories") && inbox != null) return leave("home without stories", 0, navTop, inbox, inbox);
             int tray = trayBottom();
-            if (tray > 0) return floor(hold(cover("home feed", tray, navTop, inbox), topBar()), navTop);
+            if (tray > 0) return home(tray, navTop, inbox);
             // Scrolled past them, or still loading: go to the top. If they never show up, messages it is.
             if (s.noStories && inbox != null) return leave("home without stories", 0, navTop, inbox, inbox);
             Decision d = cover("looking for stories", 0, navTop, inbox);
@@ -318,7 +348,12 @@ public final class Rules {
     private static final Pattern TAB = Pattern.compile("^(.+?),? tab (\\d+) of (\\d+)", Pattern.CASE_INSENSITIVE);
 
     private Decision facebook() {
-        if (s.activity.contains("StoryViewer")) return allow("story");
+        if (s.activity.contains("StoryViewer")) {
+            if (!b("facebook_stories")) return allow("story");
+            Decision d = leave("Facebook story", 0, s.h, null, null);
+            d.back = true;
+            return d;
+        }
         Node current = null, home = null;
         int tabsTop = s.h, tabsBottom = 0;
         for (Node n : s.nodes) {
@@ -345,18 +380,18 @@ public final class Rules {
             int areaBottom = navAtTop ? s.h : tabsTop;
             String name = current.desc.toLowerCase(Locale.ROOT);
             if (current == home || name.startsWith("home")) {
-                if (!s.wallBlocked) return allow("Facebook wall");
-                int tray = trayBottom();
+                if (!b("facebook_feed")) return allow("Facebook wall");
+                int tray = b("facebook_stories") ? 0 : trayBottom();
                 Decision d = cover("Facebook feed", Math.max(areaTop, tray), areaBottom, null);
-                if (tray <= 0) d.rewind = bigList(); else hold(d, areaTop);
+                if (tray > 0) hold(d, areaTop); else if (!b("facebook_stories")) d.rewind = bigList();
                 return d;
             }
-            if (!s.reelsBlocked) return allow("other tab");
+            if (!b("facebook")) return allow("other tab");
             if (name.startsWith("reels") || name.startsWith("video") || name.startsWith("watch"))
                 return leave("Facebook Reels", areaTop, areaBottom, home, null);
             return allow("other tab");
         }
-        if (s.reelsBlocked && facebookReel()) {
+        if (b("facebook") && facebookReel()) {
             if (s.fromChat) return lock("Facebook reel from a friend", 0, s.h);
             Decision d = leave("Facebook reel", 0, s.h, null, null);
             d.back = true;
@@ -388,6 +423,7 @@ public final class Rules {
      */
     private Decision x() {
         Node chats = xTab(X_CHATS), lit = null;
+        String litPart = "";
         int navTop = s.h;
         boolean bar = chats != null;
         if (chats != null) navTop = chats.t;
@@ -395,7 +431,7 @@ public final class Rules {
             Node n = xTab(f);
             if (n == null) continue;
             bar = true; navTop = Math.min(navTop, n.t);
-            if (isSelected(n)) lit = n;
+            if (isSelected(n)) { lit = n; litPart = xPart(f); }
         }
         // Pages opened from the side menu keep a feed button lit, so titles come first.
         if (title("bookmarks", "history", "all bookmarks")) return allow("bookmarks");
@@ -403,14 +439,20 @@ public final class Rules {
         if (says("edit profile", "set up profile") || says("following") && says("followers")) return allow("profile");
         if (s.keyboardTop < s.h) return allow("typing");
         boolean post = title("post", "tweet", "article", "thread");
-        if (!post && !bar && xPlayer()) return lock("single X video", 0, s.h);
+        if (!post && !bar && b("x_videos") && xPlayer()) return lock("single X video", 0, s.h);
         if (post) return allow("single post on X");
         // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
         if (says("bookmarks") && says("profile")) return allow("side menu");
+        if (lit != null && !b(litPart)) return allow("X page allowed");
         if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
         if (chats != null && isSelected(chats)) return allow("messages");
-        if (!bar && s.inPlayer) return lock("single X video", 0, s.h);
+        if (!bar && s.inPlayer && b("x_videos")) return lock("single X video", 0, s.h);
         return allow("nothing to block");
+    }
+
+    private static String xPart(String label) {
+        if (label.equals("notifications")) return "x_notifications";
+        return label.equals("explore") || label.startsWith("search") ? "x_explore" : "x_home";
     }
 
     private Node xTab(String... labels) {
@@ -469,12 +511,16 @@ public final class Rules {
         Node chats = xTab(X_CHATS);
         if (chats == null) return null;
         int[] g = null;
+        List<Node> open = new ArrayList<Node>();
         for (String f : X_FEEDS) {
             Node n = xTab(f);
             if (n == null) continue;
+            if (!b(xPart(f))) { open.add(n); continue; }
             if (g == null) g = new int[]{n.l, n.t, n.r, n.b};
             else { g[0] = Math.min(g[0], n.l); g[1] = Math.min(g[1], n.t); g[2] = Math.max(g[2], n.r); g[3] = Math.max(g[3], n.b); }
         }
+        // One stop has to cover them all, so skip it if an allowed button sits in between.
+        for (Node n : open) if (g != null && (n.l + n.r) / 2 > g[0] && (n.l + n.r) / 2 < g[2]) return null;
         boolean clear = g != null && (chats.l >= g[2] - 4 || chats.r <= g[0] + 4);
         return clear && s.keyboardTop >= s.h ? g : null;
     }
@@ -489,18 +535,20 @@ public final class Rules {
             feed = p.equals("/shorts") || p.startsWith("/shorts/");
             unsure = false;   // Never guess on YouTube. Long videos must always work.
         } else if (site.equals(IG)) {
-            feed = p.equals("/reels") || p.startsWith("/reels/") || p.equals("/explore");
-            single = p.matches("(/[\\w.]+)?/reel/.+");
+            feed = (p.equals("/reels") || p.startsWith("/reels/")) && b("instagram_reels") || p.equals("/explore") && b("instagram_explore");
+            single = p.matches("(/[\\w.]+)?/reel/.+") && b("instagram_reels");
+            unsure = unsure && b("instagram_feed");
         } else if (site.equals(TT)) {
             feed = p.matches("(/[a-z]{2}(-[A-Za-z]{2})?)?/(foryou|following|friends|explore|live|shortdrama)") || p.matches("/[a-z]{2}(-[A-Za-z]{2})?");
             single = p.matches("/@[^/]+/(video|photo)/.+");
         } else if (site.equals(X)) {
-            feed = p.matches("/(home|explore|notifications|i/grok)(/.*)?");
+            feed = p.matches("/(home|i/grok)(/.*)?") && b("x_home") || p.matches("/explore(/.*)?") && b("x_explore") || p.matches("/notifications(/.*)?") && b("x_notifications");
+            unsure = unsure && b("x_home");
         } else {
             boolean reels = p.matches("/(reel|reels)");
-            feed = reels ? s.reelsBlocked : p.equals("/home.php") && s.wallBlocked;
-            single = p.startsWith("/reel/") && s.reelsBlocked;
-            unsure = unsure && s.wallBlocked;
+            feed = reels ? b("facebook") : p.equals("/home.php") && b("facebook_feed");
+            single = p.startsWith("/reel/") && b("facebook");
+            unsure = unsure && b("facebook_feed");
         }
         // Some browsers show only "instagram.com". Look for feed buttons so sign-in pages are left alone.
         if (unsure) feed = looksLikeFeed();
@@ -624,6 +672,10 @@ public final class Rules {
         for (Node n : s.nodes)
             if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.07) return n.b;
         return 0;
+    }
+
+    private Decision home(int tray, int navTop, Node inbox) {
+        return floor(hold(cover("home feed", tray, navTop, inbox), topBar()), navTop);
     }
 
     /** Close the gap around the bottom buttons, where the feed still shows and still moves. */

@@ -164,7 +164,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private static final long TAP = 200, PRE = 900;
 
     private boolean tapCouldOpenVideo(String app) {
-        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile");
+        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile") || place.equals("saved") || place.equals("page under profile");
         return Rules.X.equals(app) && (place.equals("bookmarks") || place.equals("profile") || place.equals("messages") || place.equals("single post on X"));
     }
 
@@ -209,7 +209,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     }
 
     private boolean active(String app) {
-        return store.on(app) || Rules.FB.equals(app) && store.on(Store.WALL);
+        return app != null && store.active(app);
     }
 
     private synchronized void probeSoon(final String app, final String pkg) {
@@ -227,13 +227,14 @@ public final class GuardService extends AccessibilityService implements Shield.H
      * lock at once, and let the full scan decide what it really is.
      */
     private void probe(String app, String pkg) {
-        if (shielded || !store.on(app)) return;
+        if (shielded || !store.active(app)) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
         Point size = this.size;
         if (size.y == 0) return;
         boolean ig = Rules.IG.equals(app);
-        for (String id : Rules.players(app)) {
+        boolean reels = !ig || store.on("instagram_reels") || store.on("instagram_saved") || store.on("instagram_explore");
+        if (reels) for (String id : Rules.players(app)) {
             List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id);
             if (hits == null) continue;
             for (AccessibilityNodeInfo n : hits) {
@@ -255,11 +256,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 return;
             }
         }
-        if (ig && feedOpen(root, pkg)) {
+        if (ig && store.on("instagram_feed") && feedOpen(root, pkg)) {
             if (muted || shielded) return;
             if (SystemClock.uptimeMillis() < quietUntil) return;
             hitAt = SystemClock.uptimeMillis();
-            final int[] h = homeLook;
+            final int[] h = store.on("instagram_stories") ? null : homeLook;
             if (h != null && h[0] == size.x && h[1] == size.y) {   // Seen this page before: cover it right away.
                 shieldTop = h[4]; shieldBottom = Math.max(h[3], h[6]);
                 shielded = true;
@@ -413,7 +414,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
         s.canGoBack = ytSeen;
         s.noStories = SystemClock.uptimeMillis() - storiesGone < 4000;
-        s.wallBlocked = store.on(Store.WALL); s.reelsBlocked = store.on(Rules.FB);
+        s.off.clear();
+        for (String app : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(app)) if (!store.on(part)) s.off.add(part);
         s.inPlayer = xPlayer;
         final Rules.Decision d = Rules.decide(s);
         xPlayer = Rules.X.equals(s.app) && d.why.equals("single X video");
@@ -431,7 +433,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             else if (chatPass) { chatPass = false; lastChat = -100000; }
         }
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
-                || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("single post") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
+                || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("saved") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
         // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
         if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], s.h - bar("navigation_bar_height")); }
         now = d; place = d.why;
