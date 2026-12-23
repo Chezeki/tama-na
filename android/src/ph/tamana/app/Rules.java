@@ -242,7 +242,7 @@ public final class Rules {
         if (inbox == null) inbox = idStarts("action_bar_inbox");
 
         if (reels != null) {
-            if (hasIdPart("comment_thread") || hasIdPart("comment_composer")) return allow("reel comments");
+            if (commentsOpen()) return allow("reel comments");
             if (any("reply_bar_container", "reply_bar_edittext", "sender_username_or_fullname"))
                 return b("instagram_reels") ? lock("reel from a friend", 0, navTop) : allow("reels allowed");
             if (selected("clips_tab") && b("instagram_reels")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
@@ -263,10 +263,11 @@ public final class Rules {
         if (any("follow_list_container", "unified_follow_list_tab_layout")) return allow("follower list");
 
         // One post someone sent you, or one tapped in Explore or Saved, sits on top of an endless list of more posts.
-        boolean post = back != null && any("row_feed_photo_profile_name", "row_feed_button_like",
-                "row_feed_view_group_buttons", "row_feed_profile_header", "row_feed_photo_profile_imageview");
+        boolean post = (back != null || s.from.equals("saved")) && any("row_feed_photo_profile_name", "row_feed_button_like",
+                "row_feed_view_group_buttons", "row_feed_profile_header", "row_feed_photo_profile_imageview")
+                || s.from.equals("saved") && fullWidth("media_group", "carousel_media_group", "zoomable_view_container", "carousel_video_media_group");
         if (post) {
-            if (hasIdPart("comment_thread") || hasIdPart("comment_composer")) return allow("post comments");
+            if (commentsOpen()) return allow("post comments");
             String part = s.from.equals("messages") ? "instagram_feed" : s.from.equals("saved") ? "instagram_saved"
                     : s.from.equals("Explore") || selected("search_tab") && !s.from.equals("profile") ? "instagram_explore" : null;
             if (part != null && b(part)) return lock("single post", bottomOf(s.h * 10 / 100, "action_bar_container"), navTop);
@@ -672,6 +673,28 @@ public final class Rules {
         for (Node n : s.nodes)
             if (n.scrollable && onScreen(n) && rowish(n) && n.w() > s.w * 0.85 && n.h() > s.h * 0.07) return n.b;
         return 0;
+    }
+
+    /**
+     * Are comments really open? A lone reel has an "Add a comment" bar along the bottom all the time,
+     * so that bar means nothing. Look for the list of comments, the panel it slides up in, or someone typing.
+     */
+    private boolean commentsOpen() {
+        boolean bar = hasIdPart("comment_thread") || hasIdPart("comment_composer");
+        if (bar && s.keyboardTop < s.h) return true;
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.h() < s.h * 0.25 || n.w() < s.w * 0.8) continue;
+            if (n.id.equals("sticky_header_list") || n.id.contains("comment") && !n.id.contains("clips")) return true;
+            if (bar && n.id.contains("bottom_sheet") && n.t > s.h * 0.05) return true;
+        }
+        return false;
+    }
+
+    /** Media as wide as the screen: an opened post, not a thumbnail in a grid. */
+    private boolean fullWidth(String... names) {
+        for (String name : names)
+            for (Node n : s.nodes) if (n.id.equals(name) && onScreen(n) && n.w() > s.w * 0.9 && n.h() > s.h * 0.15) return true;
+        return false;
     }
 
     private Decision home(int tray, int navTop, Node inbox) {
