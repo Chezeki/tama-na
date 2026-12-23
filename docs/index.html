@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tama Na: stop the endless feeds, keep your messages</title>
+<meta name="description" content="A free Android app that blocks Reels, TikTok, Shorts and other endless feeds, and leaves your messages, stories and long videos alone.">
+<meta property="og:title" content="Tama Na: the feed ends here">
+<meta property="og:description" content="Free Android app. Blocks the endless feeds, keeps your messages, stories and long videos.">
+<meta property="og:image" content="https://chezeki.github.io/tama-na/preview.png">
+<meta property="og:url" content="https://chezeki.github.io/tama-na/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FFC22E">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Bricolage;src:url(bricolage.woff2);font-weight:200 800;font-display:swap}
+:root{--page:#FFC22E;--ink:#1B1A17;--slab:#FFFFFF;--text:#1B1A17;--soft:#5F5A4E;--line:#E9E6DD;--red:#C9252B;--fill:#F4F2EB;--btn:#1B1A17;--btnt:#FFC22E;--onpage:#1B1A17;--onsoft:#4A3A0C}
+@media(prefers-color-scheme:dark){:root{--page:#171613;--slab:#24221E;--text:#F6F2E6;--soft:#B9B3A3;--line:#3B3831;--red:#FF8A84;--fill:#33302A;--btn:#FFC22E;--btnt:#1B1A17;--onpage:#F6F2E6;--onsoft:#C9C2B0}}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{background:var(--page);color:var(--text);font:400 18px/1.55 Bricolage,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:6px}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+header{max-width:1120px;margin:auto;padding:28px 24px 0;display:flex;align-items:center;gap:12px;color:var(--onpage);font-weight:700;font-size:20px}
+header svg{width:22px;height:31px;overflow:visible}
+header .bars{fill:var(--onpage)}
+header nav{margin-left:auto;display:flex;gap:24px;font-size:17px;font-weight:500}
+.hero{max-width:1120px;margin:auto;padding:48px 24px 72px;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;color:var(--onpage)}
+h1{font-size:clamp(50px,8.2vw,104px);font-weight:800;line-height:.94;letter-spacing:-.04em}
+.hero .lead{font-size:clamp(19px,2vw,23px);line-height:1.45;margin:28px 0 32px;max-width:33em;color:var(--onsoft)}
+.btn{display:inline-block;background:var(--btn);color:var(--btnt);font:700 19px/1.2 Bricolage,sans-serif;padding:18px 26px;border:0;border-radius:14px;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.18)}
+.btn:active{transform:scale(.98)}
+.hero .meta{margin-top:14px;font-size:16px;color:var(--onsoft)}
+.scan{display:flex;gap:16px;align-items:center;margin-top:28px;font-size:16px;line-height:1.4;color:var(--onsoft)}
+.scan img{width:92px;height:92px;border-radius:10px}
+#iphone{margin-top:20px;font-weight:700}
+
+/* the phone you can try */
+.try{justify-self:center;width:300px;max-width:100%}
+.phone{position:relative;height:480px;border-radius:40px;background:#0F0E0C;padding:10px;user-select:none;-webkit-user-select:none}
+.glass{position:relative;height:100%;border-radius:31px;overflow:hidden;background:#000}
+.reel{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;color:#fff;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.reel b{font:800 34px/1.02 Bricolage,sans-serif;letter-spacing:-.02em}
+.reel span{font-size:15px;margin-top:10px;opacity:.92}
+.who{position:absolute;z-index:2;top:16px;left:18px;color:#fff;font-size:15px;font-weight:600}
+.pill{position:absolute;z-index:3;left:50%;top:44%;translate:-50% -50%;background:#1B1A17;color:#FFC22E;font-weight:700;font-size:16px;padding:12px 20px;border-radius:14px;opacity:0;scale:.9;transition:opacity .15s,scale .2s;pointer-events:none;white-space:nowrap}
+.pill.on{opacity:1;scale:1}
+.nudge{animation:nudge .32s ease-out}
+@keyframes nudge{40%{transform:translateY(-14px)}}
+.ctl{display:flex;align-items:center;gap:14px;margin-top:18px;color:var(--onpage)}
+.ctl label{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;cursor:pointer;flex:1}
+.ctl input{position:absolute;opacity:0}
+.ctl i{flex:none;width:50px;height:30px;border-radius:15px;background:#8A6A14;position:relative;transition:background .15s}
+.ctl i:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;left:4px;top:4px;transition:left .28s cubic-bezier(.3,1.5,.5,1)}
+.ctl input:checked+i{background:var(--btn)}
+.ctl input:checked+i:after{left:24px;background:var(--btnt)}
+.ctl input:focus-visible+i{outline:3px solid var(--red);outline-offset:3px}
+.ctl .btn{padding:12px 18px;font-size:17px}
+#count{min-height:1.5em;margin-top:10px;font-size:16px;color:var(--onsoft)}
+
+/* the page is the logo: bars that get shorter, then a dot */
+.slab{background:var(--slab);border-radius:30px;margin:0 auto 20px;padding:64px;width:calc(100% - 32px)}
+.s1{max-width:1120px}.s2{max-width:1010px}.s3{max-width:900px}.s4{max-width:790px}.s5{max-width:680px}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:800;letter-spacing:-.03em}
+.slab>p{max-width:36em;margin-top:18px}
+.soft{color:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:36px}
+th,td{text-align:left;vertical-align:top;padding:18px 24px 18px 0;border-top:1px solid var(--line)}
+thead th{border:0;padding-top:0;font-weight:600;color:var(--soft);font-size:17px}
+tbody th{font-weight:800;font-size:22px;letter-spacing:-.01em;width:22%}
+td:nth-child(2){width:36%}
+.shots{display:grid;grid-template-columns:1fr 230px 230px;gap:36px;align-items:center;margin-top:56px}
+.shots h3{font-size:28px;font-weight:800;margin-bottom:12px}
+.shots img{width:100%;height:auto;border-radius:22px;border:1px solid var(--line);display:block}
+
+ol.steps{list-style:none;padding:0;margin-top:44px;counter-reset:s}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:64px 1fr;padding:30px 0;border-top:1px solid var(--line)}
+.steps>li:before{content:counter(s);font-weight:800;font-size:40px;line-height:1;letter-spacing:-.03em}
+.steps h3{font-size:25px;font-weight:800;margin-bottom:10px}
+.steps p{max-width:35em}
+.steps p+p,.steps p+.path,.steps .path+p,.steps p+.btn,.steps .see+p,.steps p+.see{margin-top:14px}
+.path{font-weight:700}
+.see{background:var(--fill);border-radius:16px;padding:16px 20px;max-width:35em}
+.see b{display:block;margin-bottom:2px}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;font-weight:700;font-size:20px;padding:20px 40px 20px 0;position:relative;line-height:1.3}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";position:absolute;right:6px;top:50%;width:11px;height:11px;border-right:3px solid;border-bottom:3px solid;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+details[open] summary:after{transform:translateY(-30%) rotate(225deg)}
+details>div{padding:0 0 24px;max-width:36em}
+details p+p,details p+ol,details ol+p{margin-top:12px}
+details ol{padding-left:22px}
+details li+li{margin-top:8px}
+.faq{margin-top:32px}
+.facts{list-style:none;padding:0;margin-top:32px}
+.facts li{border-top:1px solid var(--line);padding:22px 0;display:grid;grid-template-columns:240px 1fr;gap:24px}
+.facts b{font-size:20px;line-height:1.25}
+.end{text-align:center;padding:36px 24px 80px;color:var(--onpage)}
+.end i{display:block;width:74px;height:74px;border-radius:50%;background:#E5383B;margin:0 auto 26px}
+.end p{font-size:22px;font-weight:700}
+.end small{display:block;margin:14px auto 0;font-size:15.5px;line-height:1.5;color:var(--onsoft);max-width:40em}
+@media(max-width:860px){
+ .hero{grid-template-columns:1fr;padding:36px 24px 56px;gap:44px}
+ .scan{display:none}
+ header nav a:first-child{display:none}
+ .slab{padding:40px 24px;border-radius:24px;margin-bottom:14px}
+ .s1{width:calc(100% - 16px)}.s2{width:calc(100% - 24px)}.s3{width:calc(100% - 32px)}.s4{width:calc(100% - 40px)}.s5{width:calc(100% - 48px)}
+ thead{position:absolute;clip-path:inset(50%)}
+ tr{display:block;border-top:1px solid var(--line);padding:20px 0}
+ th,td{display:block;border:0;padding:0;width:auto!important}
+ tbody th{margin-bottom:8px}
+ td:before{content:attr(data-h);display:block;font-size:15.5px;font-weight:600;color:var(--soft)}
+ td+td{margin-top:10px}
+ .shots{grid-template-columns:1fr 1fr;gap:16px}.shots>div{grid-column:1/-1}
+ .steps>li{grid-template-columns:44px 1fr}.steps>li:before{font-size:30px}
+ .facts li{grid-template-columns:1fr;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 38 54" aria-hidden="true"><path class="bars" d="M3.2,0H34.8A3.2,3.2 0 0 1 38,3.2V8.8A3.2,3.2 0 0 1 34.8,12H3.2A3.2,3.2 0 0 1 0,8.8V3.2A3.2,3.2 0 0 1 3.2,0ZM7.2,14.5H30.8A3.2,3.2 0 0 1 34,17.7V22.3A3.2,3.2 0 0 1 30.8,25.5H7.2A3.2,3.2 0 0 1 4,22.3V17.7A3.2,3.2 0 0 1 7.2,14.5ZM11.2,28H26.8A3.2,3.2 0 0 1 30,31.2V34.8A3.2,3.2 0 0 1 26.8,38H11.2A3.2,3.2 0 0 1 8,34.8V31.2A3.2,3.2 0 0 1 11.2,28Z"/><path fill="#E5383B" d="M12.8,47.5A6.2,6.2 0 1 1 25.2,47.5A6.2,6.2 0 1 1 12.8,47.5Z"/></svg>
+  Tama Na
+  <nav><a href="#trust">Is it safe?</a><a href="#install">How to install</a></nav>
+</header>
+
+<main>
+<section class="hero">
+  <div>
+    <h1>The feed ends here.</h1>
+    <p class="lead">"Tama na" is Filipino for "that's enough." It blocks the endless part of Instagram, TikTok, YouTube, Facebook and X, and leaves your messages, stories and long videos alone.</p>
+    <a class="btn" data-apk href="https://github.com/Chezeki/tama-na/releases/latest">Download for Android</a>
+    <p class="meta">Free, with no ads and no account. Android 8 or newer. <span id="ver"></span></p>
+    <p id="iphone" hidden>You're on an iPhone. Tama Na only works on Android, because Apple doesn't let apps do this.</p>
+    <div class="scan"><img src="qr.svg" alt="QR code for this page"><span>On a computer?<br>Scan this to open the page on your phone.</span></div>
+  </div>
+  <div class="try">
+    <div class="phone" id="phone" aria-hidden="true"><div class="glass"><p class="who" id="who"></p><div id="reels"></div><p class="pill" id="pill">Just this one</p></div></div>
+    <div class="ctl"><label><input type="checkbox" id="guard" checked><i></i>Tama Na</label><button class="btn" id="swipe">Swipe up</button></div>
+    <p id="count" role="status">A friend sent you this one. Try to swipe past it.</p>
+  </div>
+</section>
+
+<section class="slab s1">
+  <h2>What goes and what stays</h2>
+  <table>
+    <thead><tr><th>App</th><th>Blocked</th><th>Still yours</th></tr></thead>
+    <tbody>
+      <tr><th>Instagram</th><td data-h="Blocked">The home feed, Reels and scrolling in Explore</td><td data-h="Still yours">Messages, stories, profiles, saved posts, and a reel a friend sends you, one at a time</td></tr>
+      <tr><th>TikTok</th><td data-h="Blocked">For You and Friends</td><td data-h="Still yours">Your inbox, and a video a friend sends you</td></tr>
+      <tr><th>YouTube</th><td data-h="Blocked">Shorts</td><td data-h="Still yours">Every normal video, for as long as you like</td></tr>
+      <tr><th>Facebook</th><td data-h="Blocked">Reels. The wall too, if you switch it on</td><td data-h="Still yours">Messages, groups, announcements and stories</td></tr>
+      <tr><th>X</th><td data-h="Blocked">The timeline, Explore and notifications</td><td data-h="Still yours">Messages, profiles and bookmarks</td></tr>
+    </tbody>
+  </table>
+  <div class="shots">
+    <div><h3>You choose what it blocks</h3><p>Every block has its own switch. Turning one on is instant. Turning one off takes a hold and a 10 minute wait, which is usually long enough to change your mind.</p><p style="margin-top:14px">Want some scrolling anyway? Set one hour a day, at night or whenever you start it.</p></div>
+    <img src="home.png" width="460" height="960" alt="Tama Na's main screen, with a switch or page for each app" loading="lazy">
+    <img src="scroll.png" width="460" height="960" alt="The Scroll time page, with one hour ready to start" loading="lazy">
+  </div>
+</section>
+
+<section class="slab s2" id="install">
+  <h2>Install it on Android</h2>
+  <p>It isn't on the Play Store, so your phone will ask if you're sure a few times. Here is each question in order, and why it comes up. Give it 5 to 10 minutes.</p>
+  <ol class="steps">
+    <li><div><h3>Download the app</h3><p>Do this on the phone itself. Your browser may say this kind of file can be harmful. It says that for every app outside the Play Store.</p><a class="btn" data-apk href="https://github.com/Chezeki/tama-na/releases/latest">Download for Android</a></div></li>
+    <li><div><h3>Open the file and tap Install</h3><p>The first time, your phone asks to let your browser install apps. Tap <b>Settings</b>, allow it, then go back. You can switch it off again afterwards.</p>
+      <div class="see"><b>On a Samsung, blocked by Auto Blocker?</b>It's in Settings, under Security and privacy. Turn it off, install, then turn it back on.</div></div></li>
+    <li><div><h3>If Play Protect stops you</h3><p>Tama Na needs to see your screen to know when a feed is open. Scam apps ask for the same thing, so Google is careful with all of them.</p><p>If there's a <b>More details</b> link with <b>Install anyway</b>, use that. If there isn't, please don't leave Play Protect switched off for this. Your phone's safety matters more than this app.</p></div></li>
+    <li><div><h3>Turn it on</h3><p>Open Tama Na and tap the button to turn it on. In the list that opens, pick Tama Na and switch it on.</p>
+      <p class="path">Samsung: Accessibility, then Installed apps, then Tama Na<br>Most others: Accessibility, then Tama Na under Downloaded apps</p></div></li>
+    <li><div><h3>If it says "Restricted setting"</h3><p>Android 13 and newer do this once for apps from outside the Play Store. Tap OK, then:</p>
+      <p class="path">Settings, then Apps, then Tama Na, then the three dots at the top, then Allow restricted settings</p>
+      <p>The three dots only show up after you've seen that message. Then do step 4 again.</p></div></li>
+    <li><div><h3>Try to scroll</h3><p>Open Instagram and tap Reels. If nothing happens, it's working.</p></div></li>
+  </ol>
+</section>
+
+<section class="slab s3" id="trust">
+  <h2>Should you trust it?</h2>
+  <p>You should ask. An app that can see your screen could do real harm, so here is what you can check.</p>
+  <ul class="facts">
+    <li><b>It has no internet access</b><span>The app never asks for the internet permission, so it can't send your screen anywhere. To check, open its App info, then Permissions, then the three dots, then All permissions.</span></li>
+    <li><b>All of its code is public</b><span>Anyone can read it <a href="https://github.com/Chezeki/tama-na">on GitHub</a>, and GitHub builds the download from that same code.</span></li>
+    <li><b>It only looks in five apps</b><span>Instagram, TikTok, YouTube, Facebook and X, plus the web address in phone browsers, to spot the same five sites. Everywhere else it does nothing.</span></li>
+    <li><b>Get it only from here</b><span>If someone sends you a Tama Na file, don't open it. Send them this page instead.</span></li>
+  </ul>
+</section>
+
+<section class="slab s4" id="help">
+  <h2>Good to know</h2>
+  <div class="faq">
+    <details><summary>My bank app won't open</summary><div><p>Many bank and wallet apps refuse to open while any app like this is on. Set up a shortcut once:</p><ol><li>In accessibility settings, open Tama Na and turn on its shortcut. Choose the volume buttons.</li><li>Before banking, hold both volume buttons until Tama Na turns off. Close the bank app fully, then open it again.</li><li>Hold them again after, to turn Tama Na back on.</li></ol></div></details>
+    <details><summary>How do I get updates?</summary><div><p>The apps it watches change often, so updates matter. <a href="https://github.com/ImranR98/Obtainium/releases/latest">Obtainium</a> is a free app that checks for you:</p><ol><li>Install Obtainium.</li><li>On your phone, tap <a href="obtainium://add/https://github.com/Chezeki/tama-na">Add Tama Na to Obtainium</a>. If that does nothing, paste <b>https://github.com/Chezeki/tama-na</b> into Add App.</li><li>It tells you when there's a new version. Update over the old one and your settings stay.</li></ol><p>Or come back here now and then and download it again.</p></div></details>
+    <details><summary>A feed got through</summary><div><p>In the app, open Fix a problem and tap Capture a screen. Open the screen that got through, tap the yellow button, and share the report with whoever sent you here, or <a href="https://github.com/Chezeki/tama-na/issues">post it on GitHub</a>. It has button names and positions, not your messages. Posts on GitHub are public.</p></div></details>
+    <details><summary>Can I get it on my computer?</summary><div><p>Yes, for Chrome, Edge and Brave. It covers everything except X for now.</p><ol><li><a data-zip href="https://github.com/Chezeki/tama-na/releases/latest">Download the PC version</a> and unzip it somewhere it can stay.</li><li>Open chrome://extensions, or edge://extensions in Edge.</li><li>Turn on Developer mode, click Load unpacked, and pick the folder.</li></ol></div></details>
+    <details><summary>Does it work on iPhone?</summary><div><p>No. Apple doesn't let apps see or block parts of other apps.</p></div></details>
+    <details><summary>Does it use a lot of battery?</summary><div><p>It shouldn't. It rests outside those five apps and when the screen is off. If your phone keeps turning it off, set its battery use to Unrestricted in App info.</p></div></details>
+    <details><summary>How do I remove it?</summary><div><p>Uninstall it like any other app. Nothing stays behind.</p></div></details>
+  </div>
+</section>
+
+<section class="slab s5" id="maker">
+  <h2>Hi, I'm Chezeki</h2>
+  <p>I wanted to stop doomscrolling without losing my messages and stories, and I'd rather watch one long video than fifty short ones. So I made this with Claude, Anthropic's AI.</p>
+  <p>It's free and I'm not selling anything. It's still early, so expect a few rough edges, and tell me when something gets through.</p>
+</section>
+</main>
+
+<footer class="end"><i></i><p>That's the end of the page. Tama na.</p>
+<small>Tama Na isn't connected to Instagram, Facebook, TikTok, YouTube, X or Google. It's shared as it is, with no guarantee. The font is Bricolage Grotesque, under the SIL Open Font License.</small></footer>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+if(/iPhone|iPad|iPod/.test(navigator.userAgent))$("iphone").hidden=false;
+
+// Point the buttons straight at the newest files. Without this they open the releases page, which works too.
+fetch("https://api.github.com/repos/Chezeki/tama-na/releases/latest").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+  d.assets.forEach(function(a){
+    var kind=/\.apk$/.test(a.name)?"[data-apk]":/\.zip$/.test(a.name)?"[data-zip]":"";
+    if(!kind||a.browser_download_url.indexOf("https://github.com/Chezeki/tama-na/")!==0)return;
+    document.querySelectorAll(kind).forEach(function(l){l.href=a.browser_download_url});
+    if(kind==="[data-apk]")$("ver").textContent="Version "+d.tag_name.replace("v","")+", "+Math.round(a.size/1024)+" KB.";
+  });
+}).catch(function(){});
+
+// The phone. Everything in it is made up.
+var R=[["Cat vs. printer","The printer started it","#B4412B"],["Ranking 12 identical pens","Number 4 will shock you","#2B5C8A"],["He pressure washed a driveway","That's it. That's the video","#3E6B3A"],["Soap being cut, part 61","You haven't seen the other 60","#7A3F78"],["A guy points at text","The text is wrong","#A3661A"],["Someone else's lunch","It looks better than yours","#1F6B6B"]];
+var at=0,swipes=0,busy=false;
+function make(i){var d=document.createElement("div"),r=R[i%R.length];d.className="reel";d.style.background=r[2];var b=document.createElement("b"),s=document.createElement("span");b.textContent=r[0];s.textContent=r[1];d.append(b,s);return d}
+function who(){$("who").textContent=at?"Suggested for you":"Your friend sent this"}
+var cur=make(0);$("reels").append(cur);who();
+function say(){var n=swipes;$("count").textContent=n<3?["","One more won't hurt.","Okay, last one."][n]:n<8?n+" swipes. Do you remember the first one?":n+" swipes. There is no last one."}
+function swipe(){
+  if(busy)return;
+  if($("guard").checked){
+    cur.classList.remove("nudge");void cur.offsetWidth;cur.classList.add("nudge");
+    $("pill").classList.add("on");clearTimeout(swipe.t);swipe.t=setTimeout(function(){$("pill").classList.remove("on")},1300);
+    $("count").textContent=at?"Stopped. That was "+swipes+(swipes===1?" swipe.":" swipes."):"You can watch it. You just can't fall in after it.";return}
+  busy=true;at++;swipes++;var next=make(at);next.style.transform="translateY(100%)";$("reels").append(next);void next.offsetWidth;
+  cur.classList.remove("nudge");cur.style.transform="translateY(-100%)";next.style.transform="none";var old=cur;cur=next;who();say();
+  setTimeout(function(){old.remove();busy=false},390)}
+$("swipe").onclick=swipe;
+$("guard").onchange=function(){if(this.checked){if(at){at=0;$("reels").replaceChildren(cur=make(0));who()}swipes=0;$("count").textContent="Back to the one your friend sent."}else $("count").textContent="It's off. Good luck."};
+var y=null;$("phone").addEventListener("pointerdown",function(e){if(e.pointerType==="mouse")y=e.clientY});
+addEventListener("pointerup",function(e){if(y!==null&&y-e.clientY>30)swipe();y=null});
+})();
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ import org.json.JSONObject;
 final class Store {
     private final SharedPreferences p;
     private final int build;
-    /** the maker's own build, which can also earn scroll time from the other app. Everyone else's never shows it. */
+    /** The maker's own build, which can also earn scroll time from the other app. Everyone else's never shows it. */
     final boolean mine;
     Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; String v = ""; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { } build = b; mine = v.endsWith("-other"); split(); }
 

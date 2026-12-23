@@ -13,7 +13,7 @@ tail -1 out/test.txt
 java -cp out/test ScrollTimeTest > out/clock.txt || { grep WRONG out/clock.txt; exit 1; }
 tail -1 out/clock.txt
 [ "$1" = test ] && exit 0
-# MINE=1 builds the maker's version, which can also earn scroll time from the other app. Only the version name tells them apart.
+# MINE=1 builds the maker's own version, which can also earn scroll time from the other app. Only the version name tells them apart.
 MAN=AndroidManifest.xml; NAME=TamaNa
 if [ -n "$MINE" ]; then MAN=out/mine/AndroidManifest.xml; NAME=TamaNa-the other app; mkdir -p out/mine; sed -E 's/(versionName="[^"]*)"/\1-other"/' AndroidManifest.xml > $MAN; fi
 rm -rf out/classes out/raw.apk; mkdir -p out/classes

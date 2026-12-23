@@ -45,6 +45,6 @@ jobs:
           cp -r pc TamaNa-PC && zip -qr "dist/TamaNa-PC-$VERSION.zip" TamaNa-PC
           NOTES=$(awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md)
           gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Tama Na $VERSION" --notes "$NOTES"
-          # the maker's own version. Marked as a pre-release, so nobody else is offered it.
+          # The maker's own version. Marked as a pre-release, so nobody else is offered it.
           cp android/out/TamaNa-the other app.apk "TamaNa-the other app-$VERSION.apk"
           gh release create "v$VERSION-other" "TamaNa-the other app-$VERSION.apk" --prerelease --target "$GITHUB_SHA" --title "Tama Na $VERSION" --notes "Same as $VERSION, plus scroll time earned from the other app. It does nothing extra without the other app."

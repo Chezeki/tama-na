@@ -1,7 +1,7 @@
 import ph.tamana.app.Rules;
 import ph.tamana.app.Rules.*;
 
-/** Fake screens shaped like the real apps (size: 1440 x 3120). */
+/** Fake screens shaped like the real apps (1440 x 3120). */
 public class RulesTest {
     static Screen s; static int bad, n;
     static void screen(String app) { s = new Screen(); s.app = app; s.w = 1440; s.h = 3120; s.keyboardTop = 3120; }

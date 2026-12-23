@@ -4,12 +4,16 @@
 
 "Tama na" is Filipino for "that's enough." It stops the endless feeds on Instagram, TikTok, YouTube Shorts, Facebook and X (X on Android only for now), and leaves your messages, stories and normal long videos alone. Free, no ads, no account.
 
-**It's early.** The rules pass their tests on simulated screens, and testing on real phones has only just started.
+**[Get it, with step by step help](https://chezeki.github.io/tama-na/)**
+
+Hi, I'm Chezeki. I wanted to stop doomscrolling without losing my messages, so I made this with Claude, Anthropic's AI. It's early, so expect a few rough edges.
 
 ## Get it
 
-- **Android 8 or newer:** the `.apk` in [Releases](../../releases/latest). To be told about updates, add this page's address to [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Android 8 or newer:** follow [the guide](https://chezeki.github.io/tama-na/#install), or take the `.apk` from [the latest release](../../releases/latest). To be told about updates, add this page's address to [Obtainium](https://github.com/ImranR98/Obtainium).
 - **Chrome, Edge or Brave on a computer:** `TamaNa-PC` in the same place, with instructions inside.
+
+Releases marked "Pre-release" are my own test version. You don't need them.
 
 ## What it can see
 
@@ -19,9 +23,11 @@ Play Protect may block the install, because scam apps ask for the same access. P
 
 ## When something slips through
 
-In the app, tap **Capture a screen**, open the screen that got through, tap the yellow button and share the report. It lists positions and button names, not your messages or captions.
+In the app, open **Fix a problem** and tap **Capture a screen**, open the screen that got through, tap the yellow button and share the report. It lists positions and button names, not your messages or captions.
 
 The fix usually goes in `android/src/ph/tamana/app/Rules.java`, with a matching screen in `android/test/RulesTest.java`. For computers, look at `pc/rules.js` and `pc/hide.css`.
+
+The website is `docs/index.html`.
 
 ## Releasing
 
