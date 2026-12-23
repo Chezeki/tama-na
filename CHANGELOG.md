@@ -1,5 +1,12 @@
 # Changes
 
+## 2.2.1
+
+- Instagram: a reel a friend sent is locked the moment you tap it, instead of a second later
+- Instagram: if you still end up on a "Suggested" reel, you go back to the chat
+- Reports now include how long each step took, to find slow spots
+- The PC version works the same as 1.5
+
 ## 2.2
 
 - New: Scroll time, in More. One hour a day when nothing is blocked, either at a set time every night or from a time bank you start and pause yourself. It starts off
