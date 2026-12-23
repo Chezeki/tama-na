@@ -45,7 +45,7 @@ public class RulesTest {
         screen("instagram"); igTabs("feed_tab"); tray(300, 720); add("clips_viewer_view_pager", 0, 100, 1440, 2800); is("IG new Reels-first home", Kind.COVER, "home feed");
         screen("instagram"); add("clips_viewer_view_pager", 0, 0, 1440, 2800); add("reply_bar_container", 0, 2800, 1440, 2990); is("IG reel from a DM", Kind.LOCK, "reel from a friend");
         s.keyboardTop = 1900; d = is("IG replying to a DM reel", Kind.LOCK, null); check("keyboard stays usable", d.bottom == 1900);
-        screen("instagram"); add("clips_viewer_view_pager", 0, 0, 1440, 900); add("clips_video_container", 0, 0, 1440, 2990); add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); is("IG reel comments open", Kind.ALLOW, "reel comments");
+        screen("instagram"); add("clips_viewer_view_pager", 0, 0, 1440, 900); add("clips_video_container", 0, 0, 1440, 2990); add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); add("sticky_header_list", 0, 1100, 1440, 2800); is("IG reel comments open", Kind.ALLOW, "reel comments");
         screen("instagram"); igTabs("search_tab"); add("clips_viewer_view_pager", 0, 0, 1440, 2800); is("IG reel opened from Explore", Kind.LOCK, "single reel");
         screen("instagram"); igTabs("direct_tab"); add("direct_inbox_action_bar", 0, 100, 1440, 300); tray(500, 900); is("IG inbox", Kind.ALLOW, "messages");
         screen("instagram"); add("direct_thread_header", 0, 100, 1440, 300); add("clips_video_container", 300, 900, 1000, 2000); is("IG chat with a reel bubble", Kind.ALLOW, "chat");
@@ -57,7 +57,7 @@ public class RulesTest {
         screen("instagram"); igTabs("feed_tab"); add("action_bar_button_back", 0, 100, 150, 280); add("profile_header_container", 0, 300, 1440, 1200); is("IG profile opened from Home", Kind.ALLOW, "profile");
         screen("instagram"); igTabs("profile_tab"); is("IG my profile", Kind.ALLOW, "profile");
         for (String from : new String[]{"messages", "saved", "Explore"}) { screen("instagram"); s.from = from; add("action_bar_container", 0, 100, 1440, 280); add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); d = is("IG post opened from " + from, Kind.LOCK, "single post"); check("back button stays free", d.top == 280); }
-        add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); is("IG comments on that post", Kind.ALLOW, "post comments");
+        add("layout_comment_thread_edittext", 0, 2800, 1440, 2990); add("bottom_sheet_container", 0, 900, 1440, 2990); is("IG comments on that post", Kind.ALLOW, "post comments");
         screen("instagram"); igTabs("search_tab"); s.from = "profile"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG friend's posts from their profile", Kind.ALLOW, "posts on a profile");
         screen("instagram"); igTabs("search_tab"); add("follow_list_container", 0, 300, 1440, 2800); is("IG follower list", Kind.ALLOW, "follower list");
         screen("instagram"); s.shielded = true; s.shieldTop = 720; s.shieldBottom = 2800; add("direct_thread_header", 0, 100, 1440, 300); add("reel_viewer_root", 0, 0, 1440, 400).visible = false; is("IG hidden view outside the cover is ignored", Kind.ALLOW, "chat");
@@ -78,6 +78,10 @@ public class RulesTest {
         screen("instagram"); igTabs("profile_tab"); s.from = "saved"; add("action_bar_button_back", 0, 100, 150, 280); desc("", 200, 130, 500, 230).text = "gym stuff"; is("IG saved folder with its own name", Kind.ALLOW, "page under profile");
         screen("instagram"); igTabs("profile_tab"); s.from = "saved"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG saved post, profile button lit", Kind.LOCK, "single post");
         screen("instagram"); igTabs("profile_tab"); s.from = "saved"; add("clips_viewer_view_pager", 0, 0, 1440, 2800); is("IG saved reel", Kind.LOCK, "single reel"); s.off.add("instagram_saved"); is("IG saved reel, switch off", Kind.ALLOW, null);
+        screen("instagram"); s.from = "saved"; add("clips_viewer_view_pager", 0, 0, 1440, 2850); add("comment_composer_bar", 0, 2850, 1440, 2990); is("IG saved reel with an Add a comment bar", Kind.LOCK, "single reel");
+        s.keyboardTop = 1900; is("IG typing that comment", Kind.ALLOW, "reel comments"); s.keyboardTop = 3120; add("sticky_header_list", 0, 1000, 1440, 2800); is("IG reading its comments", Kind.ALLOW, "reel comments");
+        screen("instagram"); igTabs("profile_tab"); s.from = "saved"; desc("", 200, 130, 500, 230).text = "Saved"; for (int g = 0; g < 9; g++) add("media_group", g % 3 * 480, 400 + g / 3 * 640, g % 3 * 480 + 476, 1030 + g / 3 * 640); is("IG saved wall scrolls", Kind.ALLOW, "saved");
+        screen("instagram"); igTabs("profile_tab"); s.from = "saved"; desc("", 200, 130, 500, 230).text = "Saved"; add("media_group", 0, 500, 1440, 2300); is("IG saved post under a Saved title", Kind.LOCK, "single post");
         screen("instagram"); igTabs("profile_tab"); s.from = "profile"; add("action_bar_button_back", 0, 100, 150, 280); add("row_feed_button_like", 40, 2300, 180, 2440); is("IG my own posts still scroll", Kind.ALLOW, "posts on a profile");
         screen("instagram"); s.off.clear(); add("reel_viewer_root", 0, 0, 1440, 3120); d = is("IG story, stories blocked", Kind.COVER, "Instagram story"); check("goes back", d.back);
         screen("instagram"); s.off.clear(); igTabs("feed_tab"); tray(300, 720); d = is("IG home, stories blocked too", Kind.COVER, "home without stories"); check("goes to messages", d.jump.id.equals("direct_tab"));

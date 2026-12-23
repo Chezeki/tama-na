@@ -1,5 +1,11 @@
 # Changes
 
+## 2.0.1
+
+- Instagram: a reel opened from Saved no longer swipes on to the next one
+- Instagram: your saved wall scrolls freely, and stopping a moving list with your finger no longer blocks the next swipe
+- The PC version works the same as 1.5
+
 ## 2.0
 
 - Instagram: saved posts and reels open one at a time, with no scrolling on to the next

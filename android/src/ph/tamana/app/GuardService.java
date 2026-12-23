@@ -157,6 +157,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (Rules.players(app).length > 0) hurry(BURST);
         if (scrollSeen && !typing && !shield.pre && tapCouldOpenVideo(app)) {
             final long touch = lastTouch;
+            if (touch - lastScroll < 700) return;   // A finger stopping a moving list is not a tap.
             ui.postDelayed(new Runnable() { @Override public void run() { maybePreLock(touch); } }, TAP);
         }
     }
@@ -164,7 +165,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private static final long TAP = 200, PRE = 900;
 
     private boolean tapCouldOpenVideo(String app) {
-        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile") || place.equals("saved") || place.equals("page under profile");
+        if (Rules.IG.equals(app)) return place.equals("chat") || place.equals("profile");
         return Rules.X.equals(app) && (place.equals("bookmarks") || place.equals("profile") || place.equals("messages") || place.equals("single post on X"));
     }
 
