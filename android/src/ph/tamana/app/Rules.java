@@ -24,7 +24,7 @@ public final class Rules {
         return new String[]{app};
     }
     /** Switches that start off. */
-    public static final Set<String> OPTIONAL = new HashSet<String>(Arrays.asList("instagram_stories", "facebook_feed", "facebook_stories"));
+    public static final Set<String> OPTIONAL = new HashSet<String>(Arrays.asList("instagram_saved", "instagram_stories", "facebook_feed", "facebook_stories"));
 
     public static String appFor(String pkg) {
         if (pkg == null) return null;
