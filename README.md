@@ -13,8 +13,6 @@ Hi, I'm Chezeki. I wanted to stop doomscrolling without losing my messages, so I
 - **Android 8 or newer:** follow [the guide](https://chezeki.github.io/tama-na/#install), or take the `.apk` from [the latest release](../../releases/latest). To be told about updates, add this page's address to [Obtainium](https://github.com/ImranR98/Obtainium).
 - **Chrome, Edge or Brave on a computer:** `TamaNa-PC` in the same place, with instructions inside.
 
-Releases marked "Pre-release" are my own test version. You don't need them.
-
 ## What it can see
 
 Android will warn you that Tama Na can read your screen. That is true: it is how it recognises a feed. It has no internet permission, so it cannot send anything anywhere. In phone browsers it reads the web address, only to see if it is one of the five sites. Everything it does is in this repository.

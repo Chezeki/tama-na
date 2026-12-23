@@ -1,5 +1,10 @@
 # Changes
 
+## 2.2.2
+
+- One version for everyone, and some tidying up inside
+- The PC version works the same as 1.5
+
 ## 2.2.1
 
 - Instagram: a reel a friend sent is locked the moment you tap it, instead of a second later

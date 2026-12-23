@@ -13,9 +13,7 @@ import org.json.JSONObject;
 final class Store {
     private final SharedPreferences p;
     private final int build;
-    /** The maker's own build, which can also earn scroll time from the other app. Everyone else's never shows it. */
-    final boolean mine;
-    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; String v = ""; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { } build = b; mine = v.endsWith("-other"); split(); }
+    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; split(); }
 
     static final long WAIT = 10 * 60 * 1000;
 
@@ -84,10 +82,14 @@ final class Store {
             long now = System.currentTimeMillis(), end = t.openUntil(now);
             JSONObject o = new JSONObject().put("mode", t.mode).put("at", t.at).put("pending", t.pending(now)).put("open", end == 0 ? 0 : end - now)
                     .put("left", t.left(now)).put("running", t.since > 0);
-            return mine ? o.put("mine", true).put("key", key()) : o;
+            return paired() ? o.put("paired", true).put("key", key()) : o;
         }
     }
-    /** Shared with the other app by typing it in there once. Made on this phone and never sent anywhere. */
+    /** Codes from another app only work once a key exists, and nothing makes one until you ask for it. */
+    private boolean paired() { return p.contains("st_key"); }
+    void pair() { synchronized (CLOCK) { key(); } }
+
+    /** Typed into the other app once. Made on this phone and never sent anywhere. */
     private String key() {
         String k = p.getString("st_key", "");
         if (k.isEmpty()) {
@@ -101,7 +103,7 @@ final class Store {
     }
     /** "ok", "used", "wrong", or "wait" after five wrong tries in a row. */
     String redeem(String typed) {
-        if (!mine) return "wrong";
+        if (!paired()) return "wrong";
         synchronized (CLOCK) {
             long now = System.currentTimeMillis();
             if (now < p.getLong("st_block", 0) && p.getLong("st_block", 0) - now <= WAIT) return "wait";

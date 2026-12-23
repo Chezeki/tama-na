@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void scrollStart(boolean go) { store.scrollStart(go); tell(); }
         @JavascriptInterface public String redeem(String code) { String out = store.redeem(code); tell(); return out; }
         private void tell() { GuardService g = GuardService.live; if (g != null) g.recheck(); }
+        @JavascriptInterface public void pair() { store.pair(); }
         @JavascriptInterface public void buzz() { web.post(new Runnable() { @Override public void run() { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); } }); }
         @JavascriptInterface public void setNote(String n) { store.setNote(n); }
         @JavascriptInterface public void openAccessibility() { go(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }

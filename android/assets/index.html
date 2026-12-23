@@ -57,6 +57,7 @@ small.wait{color:var(--red);font-weight:600}
 .btn.hold.on:before{transform:none;transition:transform 1.2s linear}
 .btn.hold span{position:relative}
 #code{width:100%;font:700 26px Bricolage,sans-serif;letter-spacing:.2em;color:inherit;background:var(--page);border:0;border-radius:12px;padding:12px 16px;margin-top:14px}
+#time h1{-webkit-user-select:none;user-select:none}
 .key{font:600 17px/1.6 ui-monospace,monospace;-webkit-user-select:text;user-select:text}
 .always{background:var(--fill);border-radius:14px;padding:14px 16px;margin-top:24px}
 .ck{display:flex;align-items:center;gap:16px;min-height:72px;border-bottom:1px solid var(--line)}
@@ -132,11 +133,11 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--fill);border:0;b
       <label class="sw pick"><span><span class="name">Time bank</span><small>Start it when you want, pause to save the rest</small></span><input type="radio" name="st" value="bank"><i></i></label>
     </div>
     <p id="wait" style="color:var(--red);font-weight:600;margin-top:16px" role="status"></p>
-    <div id="other" hidden>
-      <h2>Earn an hour from the other app</h2>
-      <p class="soft">Finish everything on today's list and the other app gives you a code. It's worth 1 hour, once a day, on top of your own.</p>
+    <div id="earn" hidden>
+      <h2>Earn an extra hour</h2>
+      <p class="soft">Finish everything on today's list and your paired app gives you a code. It's worth 1 hour, once a day, on top of your own.</p>
       <div class="bank"><label for="code" class="name">Today's code</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"><button class="btn" id="use">Add 1 hour</button><p id="codeSay" role="status" style="margin-top:10px;font-weight:600"></p></div>
-      <h2>Connect the other app</h2>
+      <h2>Pair an app</h2>
       <p class="soft">Type this key into the other app once. Keep it to yourself.</p>
       <p class="key" id="key"></p>
     </div>
@@ -250,9 +251,9 @@ var CATS=[
 ["Web",[
  {id:"browser",name:"Phone browsers",parts:[["browser","Feeds","The same feeds as websites"]]}]]];
 var ALL=[];CATS.forEach(function(c){ALL=ALL.concat(c[1])});
-if(!window.App){var demo={scroll:{mode:/night/.test(location.search)?"night":/bank/.test(location.search)?"bank":"off",at:1260,pending:0,open:0,left:/bank/.test(location.search)?36e5:0,running:false,mine:/mine/.test(location.search),key:"K7QM-2XRP-9FWA-HD3T"},enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram_feed:true,instagram_reels:true,instagram_explore:true,instagram_saved:false,instagram_stories:false,tiktok:true,youtube:true,facebook:true,facebook_feed:false,facebook_stories:false,x_home:true,x_explore:true,x_notifications:true,x_videos:true,browser:true},health:{instagram:{version:"412.0.0.35",state:/bad/.test(location.search)?"bad":"ok"},tiktok:{version:"43.1.2",state:"ok"},youtube:{version:"21.50.4",state:"new"},facebook:{version:"540.0.0.44",state:"ok"},x:{version:"12.9.0",state:"ok"}},checks:1240,busy:38000,left:{},note:"",report:/bad/.test(location.search),
+if(!window.App){var demo={scroll:{mode:/night/.test(location.search)?"night":/bank/.test(location.search)?"bank":"off",at:1260,pending:0,open:0,left:/bank/.test(location.search)?36e5:0,running:false,paired:/paired/.test(location.search),key:"K7QM-2XRP-9FWA-HD3T"},enabled:!/setup/.test(location.search),running:true,samsung:true,apps:{instagram_feed:true,instagram_reels:true,instagram_explore:true,instagram_saved:false,instagram_stories:false,tiktok:true,youtube:true,facebook:true,facebook_feed:false,facebook_stories:false,x_home:true,x_explore:true,x_notifications:true,x_videos:true,browser:true},health:{instagram:{version:"412.0.0.35",state:/bad/.test(location.search)?"bad":"ok"},tiktok:{version:"43.1.2",state:"ok"},youtube:{version:"21.50.4",state:"new"},facebook:{version:"540.0.0.44",state:"ok"},x:{version:"12.9.0",state:"ok"}},checks:1240,busy:38000,left:{},note:"",report:/bad/.test(location.search),
 week:[3,5,2,7,4,6,9].map(function(n){return{feeds:n,swipes:n*4+1}})};
-window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},buzz:function(){},scrollMode:function(m,a){demo.scroll.mode=m;demo.scroll.at=(a+1440)%1440;demo.scroll.pending=m==="off"?0:6e5;demo.scroll.left=0},scrollStart:function(g){demo.scroll.running=g;demo.scroll.open=g?demo.scroll.left:0},redeem:function(c){if(c!=="123456")return"wrong";demo.scroll.left+=36e5;return"ok"},startReport:function(){return true},shareReport:function(){}}}
+window.App={state:function(){return JSON.stringify(demo)},setApp:function(a,v){if(v){demo.apps[a]=true;demo.left[a]=0}else demo.left[a]=6e5},setNote:function(v){demo.note=v},openAccessibility:function(){},openAppInfo:function(){},buzz:function(){},pair:function(){demo.scroll.paired=true},scrollMode:function(m,a){demo.scroll.mode=m;demo.scroll.at=(a+1440)%1440;demo.scroll.pending=m==="off"?0:6e5;demo.scroll.left=0},scrollStart:function(g){demo.scroll.running=g;demo.scroll.open=g?demo.scroll.left:0},redeem:function(c){if(c!=="123456")return"wrong";demo.scroll.left+=36e5;return"ok"},startReport:function(){return true},shareReport:function(){}}}
 function $(i){return document.getElementById(i)}
 function many(n,one,more){return n+" "+(n===1?one:more)}
 function sw(k,name,line){return'<label class="sw"><span><span class="name">'+name+'</span><small data-l="'+k+'" data-t="'+line+'"></small></span><input type="checkbox" role="switch" aria-label="'+name+'" data-a="'+k+'"><i></i></label>'}
@@ -273,6 +274,11 @@ document.addEventListener("contextmenu",function(e){if(e.target.closest(".sw"))e
 document.addEventListener("click",function(e){var row=e.target.closest(".sw");if(!row||e.target.tagName==="INPUT")return;var a=row.querySelector("input").dataset.a;if(!a)return;
 if(held){held=false;e.preventDefault()}else if(blocking(a)){e.preventDefault();hint=a;clearTimeout(hintTimer);hintTimer=setTimeout(function(){hint="";refresh()},2500);refresh()}});
 document.addEventListener("change",function(e){var a=e.target.dataset&&e.target.dataset.a;if(a)flip(a)});
+// Holding the title for three seconds turns on pairing with another app.
+var pairTimer,title=document.querySelector("#time h1");
+title.addEventListener("pointerdown",function(){clearTimeout(pairTimer);pairTimer=setTimeout(function(){App.pair();App.buzz();refresh()},3000)});
+["pointerup","pointercancel","pointerleave"].forEach(function(n){title.addEventListener(n,function(){clearTimeout(pairTimer)})});
+title.addEventListener("contextmenu",function(e){e.preventDefault()});
 // Scroll time. Starting takes a hold, like everything that lets feeds through.
 var goTimer;
 function goUp(){clearTimeout(goTimer);$("go").classList.remove("on");$("go").firstChild.textContent="Hold to start"}
@@ -313,7 +319,7 @@ $("bank").hidden=!(open||T.left>0||T.mode==="bank"&&!T.pending);$("clock").textC
 $("clockLine").textContent=open?"Feeds are open. Everything is blocked again when this runs out.":T.left>0?"to use today":"A new hour comes at 4 AM.";
 $("go").hidden=open||!(T.left>0);$("stop").hidden=!T.running;
 $("wait").textContent=T.pending?"This starts in "+wait(T.pending)+".":"";
-$("other").hidden=!T.mine;$("key").textContent=T.key||"";
+$("earn").hidden=!T.paired;$("key").textContent=T.key||"";
 $("setup").hidden=s.enabled;$("apps").hidden=!s.enabled;
 $("where").textContent=s.samsung?"under Installed apps":"in the list";
 $("head").textContent=!s.enabled?"Three steps and you're set.":!on?"Everything is switched off.":t.feeds+t.swipes===0?"Nothing to stop yet today.":"Stopped "+many(t.feeds,"feed","feeds")+" and "+many(t.swipes,"swipe","swipes")+" today.";
