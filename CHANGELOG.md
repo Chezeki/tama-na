@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1
+
+- Hold a switch to turn a block off. It fills up while you hold and drains if you let go, then the 10 minutes start. Turning a block on, or cancelling, is still one tap
+- Switches squish and bounce when they move
+- The PC version works the same as 1.5
+
 ## 2.0.2
 
 - Instagram: Saved is left alone. There is still a Saved switch if you want it blocked, and it starts off
