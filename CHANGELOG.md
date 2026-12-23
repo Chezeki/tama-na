@@ -1,8 +1,12 @@
 # Changes
 
-## Next
+## 2.0
 
+- Instagram: saved posts and reels open one at a time, with no scrolling on to the next
+- Apps are grouped into Social, Video and Web, and Instagram, Facebook and X each have their own switches
+- New switches: Instagram stories and Facebook stories (both off to start with)
 - Fix a problem: how to use your bank apps with the volume button shortcut
+- The PC version works the same as 1.5
 
 ## 1.9
 

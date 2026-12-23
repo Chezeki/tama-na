@@ -13,21 +13,38 @@ import org.json.JSONObject;
 final class Store {
     private final SharedPreferences p;
     private final int build;
-    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; }
+    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; split(); }
 
     static final long WAIT = 10 * 60 * 1000;
 
     /** Turning on is instant. Turning off takes ten minutes, so it has to be a decision and not a reflex. */
-    static final String WALL = "facebook_feed";   // Off until someone asks for it: walls also carry announcements.
-
     boolean on(String app) {
         long off = p.getLong("off_" + app, 0);
-        return p.getBoolean("on_" + app, !WALL.equals(app)) && (off == 0 || System.currentTimeMillis() < off);
+        return p.getBoolean("on_" + app, !Rules.OPTIONAL.contains(app)) && (off == 0 || System.currentTimeMillis() < off);
     }
     void setOn(String app, boolean v) {
         if (v) p.edit().remove("off_" + app).putBoolean("on_" + app, true).apply();
         else if (on(app) && p.getLong("off_" + app, 0) == 0) p.edit().putLong("off_" + app, System.currentTimeMillis() + WAIT).apply();
     }
+    /** Is anything in this app being blocked? */
+    boolean active(String app) {
+        for (String part : Rules.parts(app)) if (on(part)) return true;
+        return false;
+    }
+
+    /** Instagram and X used to have one switch each. Hand its setting down to the new ones. */
+    private void split() {
+        if (p.getBoolean("split", false)) return;
+        SharedPreferences.Editor e = p.edit().putBoolean("split", true);
+        for (String app : new String[]{Rules.IG, Rules.X})
+            for (String part : Rules.parts(app)) {
+                if (Rules.OPTIONAL.contains(part)) continue;
+                if (p.contains("on_" + app)) e.putBoolean("on_" + part, p.getBoolean("on_" + app, true));
+                if (p.contains("off_" + app)) e.putLong("off_" + part, p.getLong("off_" + app, 0));
+            }
+        e.apply();
+    }
+
     /** Milliseconds until it switches off, or 0 when nothing is pending. */
     long left(String app) { return Math.max(0, p.getLong("off_" + app, 0) - System.currentTimeMillis()); }
 
