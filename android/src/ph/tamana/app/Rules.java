@@ -295,15 +295,21 @@ public final class Rules {
             return allow("saved");
         if (selected("profile_tab")) return allow(back == null ? "profile" : "page under profile");
 
-        if (selected("search_tab")) {
+        Node box = first(id("action_bar_search_edit_text"), id("row_search_edit_text"));
+        // Results for a search are a wall of reels too, even with a few accounts on top. Finding people still works.
+        int tiles = wall();
+        boolean results = box != null && s.keyboardTop >= s.h && tiles > 0;
+        if (selected("search_tab") || results) {
             if (!b("instagram_explore")) return allow("Explore allowed");
-            Node box = first(id("action_bar_search_edit_text"), id("row_search_edit_text"));
-            if (box != null && box.focused || any("row_search_user_username", "row_search_user_fullname"))
+            if (!results && (box != null && box.focused || any("row_search_user_username", "row_search_user_fullname")))
                 return allow("searching");
             int top = box != null ? box.b : bottomOf(s.h * 12 / 100, "action_bar_container", "explore_action_bar");
             // Some versions put the search bar at the bottom of the screen.
-            if (top > s.h / 2) return lock("Explore", s.h * 6 / 100, Math.min(navTop, box.t));
-            return lock("Explore", top, navTop);
+            if (top > s.h / 2) return cover("Explore", s.h * 6 / 100, Math.min(navTop, box.t), inbox);
+            // Accounts found by a search sit above the wall. Leave them, and keep the page from being dragged.
+            if (results && any("row_search_user_username", "row_search_user_fullname") && tiles > top)
+                return floor(hold(cover("Explore", tiles, navTop, inbox), top), navTop);
+            return floor(cover("Explore", top, navTop, inbox), navTop);
         }
 
         boolean feedChrome = any("main_feed_action_bar", "title_logo");
@@ -648,6 +654,17 @@ public final class Rules {
     }
 
     /** A match that fills most of the screen, so thumbnails and mini players don't count. */
+    /** A grid of pictures or videos, two or three side by side, whatever Instagram calls them this month. Gives its top, or 0. */
+    private int wall() {
+        int top = s.h;
+        Set<Integer> columns = new HashSet<Integer>(), tiles = new HashSet<Integer>();
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.w() < s.w * 0.28 || n.w() > s.w * 0.52 || n.h() < n.w() * 0.9 || n.h() > s.h * 0.5) continue;
+            top = Math.min(top, n.t); columns.add(n.l * 20 / s.w); tiles.add(n.l * 20 / s.w * 1000 + n.t * 50 / s.h);
+        }
+        return columns.size() >= 2 && tiles.size() >= 3 ? top : 0;
+    }
+
     private Node tall(String... names) {
         for (String name : names)
             for (Node n : s.nodes)

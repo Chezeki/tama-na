@@ -526,7 +526,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (d.kind == Rules.Kind.ALLOW) { clear(); if (d.guard != null) poke(touchSeen ? 5000 : Math.max(IDLE, rest * 2)); return; }
 
         long t = SystemClock.uptimeMillis();
-        if (t < quietUntil && (d.why.equals("home feed") || d.toTop != null)) { shielded = true; poke(110); return; }
+        if (t < quietUntil && (d.why.equals("home feed") || d.why.equals("Explore") || d.toTop != null)) { shielded = true; poke(110); return; }
         if (d.why.equals("home feed") && d.floor != null && d.stripTop > 0) {
             int[] o = d.hole, h = {s.w, s.h, d.top, d.bottom, d.stripTop, d.floor[0], d.floor[1], o == null ? 0 : 1, o == null ? 0 : o[0], o == null ? 0 : o[1], o == null ? 0 : o[2], o == null ? 0 : o[3]};
             if (!java.util.Arrays.equals(h, homeLook)) { homeLook = h; store.setHome(h); }
@@ -552,7 +552,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 shield.loose = Rules.X.equals(s.app);
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
-                shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  !d.why.equals("Explore"));
+                shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
             }
         });
 
@@ -634,6 +634,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         String note = store.note().trim();
         if (!note.isEmpty()) return note;
         if (d.why.equals("home feed")) return HOME_LINE;
+        if (d.why.equals("Explore")) return "Nothing to explore. You can still search for people.";
         if (d.why.equals("Facebook feed")) return "That's the end of the feed. Your other tabs still work.";
         if (Rules.WEB.equals(app)) return "Nice try. No feeds in the browser either.";
         if (Rules.X.equals(app)) return "No timeline here. Your messages and bookmarks still work.";

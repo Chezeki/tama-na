@@ -1,5 +1,10 @@
 # Changes
 
+## 2.2.5
+
+- Instagram: Explore is now covered instead of only locked, and so are the reels in search results. You can still search and scroll through accounts
+- The PC version works the same as 1.5
+
 ## 2.2.4
 
 - X: nothing covers a video anymore while its controls show, so skipping, dragging and holding for speed all work. Swipe to someone else's video and you go back
