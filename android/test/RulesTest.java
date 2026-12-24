@@ -23,6 +23,9 @@ public class RulesTest {
         for (String t : new String[]{"Home", "Explore", "Grok", "Notifications", "Messages"}) { Node x = desc(t, i * 288, 2800, i * 288 + 288, 2990); x.selected = t.equals(sel); i++; } }
     static void fb(int sel) { String[] t = {"Home", "Reels", "Friends", "Marketplace", "Notifications", "Menu"};
         for (int i = 0; i < 6; i++) { Node x = desc(t[i] + ", tab " + (i + 1) + " of 6", i * 240, 300, i * 240 + 240, 450); x.selected = i == sel; } }
+    static void xClip(String name) {
+        add("ImmersiveVideo", 0, 0, 1440, 2713); add("", 0, 2713, 1440, 2797).cls = "android.widget.SeekBar";
+        add("", 239, 2222, 539, 2290).text = name; }
     static Decision is(String name, Kind k, String why) {
         Decision d = Rules.decide(s); n++;
         boolean ok = d.kind == k && (why == null || d.why.equals(why));
@@ -99,6 +102,13 @@ public class RulesTest {
         screen("facebook"); s.off.clear(); fb(0); tray(700, 1300); d = is("FB wall and stories blocked", Kind.COVER, "Facebook feed"); check("covers stories too", d.top == 450);
         xTabs("Notifications"); s.off.add("x_notifications"); is("X notifications switch off", Kind.ALLOW, null); check("no single stop across an allowed button when it is last", Rules.decide(s).guard[2] == 864);
         xTabs("Explore"); s.off.add("x_explore"); d = is("X Explore switch off", Kind.ALLOW, null); check("skips the stop when an allowed button is in between", d.guard == null);
+        screen("x"); xClip("@someone"); d = is("X video with its name showing", Kind.ALLOW, "X video"); check("remembers the name", "@someone".equals(d.owner));
+        s.xOwner = "@someone"; is("X same video, later", Kind.ALLOW, "X video");
+        screen("x"); s.xOwner = "@someone"; xClip("@another"); d = is("X swiped to the next video", Kind.COVER, "next X video"); check("goes back out", d.back && d.jump == null);
+        screen("x"); s.xOwner = "@someone"; xClip("@someone"); xClip("@another"); is("X halfway through a swipe", Kind.ALLOW, "X video");
+        screen("x"); s.xOwner = "@someone"; xClip("@one"); xClip("@two"); is("X several other names", Kind.LOCK, "single X video");
+        screen("x"); s.xOwner = "@someone"; add("ImmersiveVideo", 0, 0, 1440, 2713); is("X video with the controls hidden", Kind.LOCK, "single X video");
+        screen("x"); s.xOwner = "@someone"; xClip("@another"); s.off.add("x_videos"); is("X video switch off, next video", Kind.ALLOW, null);
         screen("x"); s.off.add("x_videos"); add("", 0, 0, 1440, 3000).cls = "android.view.TextureView"; is("X video switch off", Kind.ALLOW, null);
         xTabs("Home"); d = is("X timeline", Kind.COVER, "X feed"); check("goes to X messages, buttons blocked", d.jump.desc.equals("Messages") && Rules.decide(s).guard[2] == 1152);
         xTabs("Notifications"); is("X notifications", Kind.COVER, "X feed");

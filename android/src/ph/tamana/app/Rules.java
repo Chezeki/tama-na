@@ -108,6 +108,8 @@ public final class Rules {
         public int[] guard;
         /** The last Instagram place we recognised, such as "messages" or "profile". */
         public String from = "";
+        /** Whose X video was opened, like "@someone". Empty until we have read it. */
+        public String xOwner = "";
         /** Browsers only: the address on screen, and the bottom edge of the address bar. */
         public String url = "";
         /** YouTube only: we already saw a normal YouTube page, so Back leads somewhere sensible. */
@@ -130,6 +132,8 @@ public final class Rules {
         public int top, bottom;
         /** Tab to press to get out of here. */
         public Node jump;
+        /** The name to remember for the next look at this X video. */
+        public String owner;
         /** Press Back to get out, when there is no tab. */
         public boolean back;
         /** List to nudge back to the top, so the stories row returns. */
@@ -452,14 +456,14 @@ public final class Rules {
         if (says("edit profile", "set up profile") || says("following") && says("followers")) return allow("profile");
         if (s.keyboardTop < s.h) return allow("typing");
         boolean post = title("post", "tweet", "article", "thread");
-        if (!post && !bar && b("x_videos") && xPlayer()) return lock("single X video", 0, xVideoEnd());
+        if (!post && !bar && b("x_videos") && xPlayer()) return xVideo();
         if (post) return allow("single post on X");
         // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
         if (says("bookmarks") && says("profile")) return allow("side menu");
         if (lit != null && !b(litPart)) return allow("X page allowed");
         if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
         if (chats != null && isSelected(chats)) return allow("messages");
-        if (!bar && s.inPlayer && b("x_videos")) return lock("single X video", 0, xVideoEnd());
+        if (!bar && s.inPlayer && b("x_videos")) return xVideo();
         return allow("nothing to block");
     }
 
@@ -509,6 +513,27 @@ public final class Rules {
         return false;
     }
 
+    /**
+     * While X shows whose video this is, nothing gets in the way: skip, drag, hold for speed all work.
+     * A different name means they swiped on, so out they go. With no name to read, the lock does the job.
+     */
+    private Decision xVideo() {
+        Node bar = null;
+        for (Node n : s.nodes) if (onScreen(n) && n.cls.endsWith("SeekBar") && n.w() > s.w * 0.5 && n.t > s.h * 0.6) bar = n;
+        Node film = null;
+        for (Node n : s.nodes) if (n.id.contains("ImmersiveVideo") && onScreen(n) && n.w() > s.w * 0.9 && n.h() > s.h * 0.75) film = n;
+        String name = null; boolean same = false; int names = 0;
+        if (bar != null && film != null) for (Node n : s.nodes) {
+            String v = n.text.trim();
+            if (!onScreen(n) || n.b > bar.t || n.t < bar.t - s.h * 0.35 || !v.matches("@\\w{1,15}")) continue;
+            if (v.equalsIgnoreCase(s.xOwner)) same = true;
+            else if (!v.equalsIgnoreCase(name)) { name = v; names++; }
+        }
+        if (same || s.xOwner.isEmpty() && names == 1) { Decision d = allow("X video"); d.owner = same ? s.xOwner : name; return d; }
+        if (!s.xOwner.isEmpty() && names == 1) { Decision d = leave("next X video", 0, s.h, null, null); d.back = true; return d; }
+        return lock("single X video", 0, xVideoEnd());
+    }
+
     /** The lock stops above the seek bar, so dragging it works as usual. While it is hidden the lock covers the whole video. */
     private int xVideoEnd() {
         int end = s.h;
@@ -518,7 +543,7 @@ public final class Rules {
     }
 
     private boolean xPlayer() {
-        if (s.activity.contains("Immersive") || s.activity.contains("MediaPlayer")) return true;
+        if (s.activity.contains("Immersive") || s.activity.contains("MediaPlayer") || hasIdPart("ImmersiveVideo")) return true;
         for (Node n : s.nodes) {
             if (!onScreen(n)) continue;
             boolean video = n.cls.endsWith("SurfaceView") || n.cls.endsWith("TextureView") || n.cls.endsWith("PlayerView");

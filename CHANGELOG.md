@@ -1,5 +1,10 @@
 # Changes
 
+## 2.2.4
+
+- X: nothing covers a video anymore while its controls show, so skipping, dragging and holding for speed all work. Swipe to someone else's video and you go back
+- The PC version works the same as 1.5
+
 ## 2.2.3
 
 - X: you can drag the seek bar and double tap to skip in a video again

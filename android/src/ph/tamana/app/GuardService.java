@@ -71,6 +71,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private volatile long quietUntil;
     private volatile int[] homeLook;   // w, h, top, bottom, strip, floor top, floor bottom, has hole, hole l t r b
     private boolean xPlayer;
+    private String xOwner = "";
 
     // One visit to one app, for noticing when we no longer understand it.
     private String visit = "";
@@ -158,7 +159,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         long since = SystemClock.uptimeMillis() - lastTouch;
         if (since < 700) return Math.min(rest, 160);
         if (since < AWAKE) return Math.min(rest, 400);
-        if (place.equals("normal video")) return 2500;
+        if (place.equals("normal video") || place.equals("X video")) return 2500;
         return place.equals("story") ? 1500 : 1000;
     }
 
@@ -494,11 +495,12 @@ public final class GuardService extends AccessibilityService implements Shield.H
         s.noStories = SystemClock.uptimeMillis() - storiesGone < 4000;
         s.off.clear();
         for (String app : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(app)) if (!store.on(part)) s.off.add(part);
-        s.inPlayer = xPlayer;
+        s.inPlayer = xPlayer; s.xOwner = xOwner;
         final Rules.Decision d = Rules.decide(s);
         if (d.kind != Rules.Kind.ALLOW) { if (!lastWhy.equals(s.app + d.why)) note("look says " + d.why + ", took " + (SystemClock.uptimeMillis() - scanStart)); preTouch = 0; }
         else if (preTouch != 0) { if (scanStart >= preTouch + SURE) endPre("look says " + d.why); else poke(Math.max(40, preTouch + SURE + 10 - SystemClock.uptimeMillis())); }
-        xPlayer = Rules.X.equals(s.app) && d.why.equals("single X video");
+        xPlayer = Rules.X.equals(s.app) && (d.why.equals("single X video") || d.why.equals("X video") || d.why.equals("next X video"));
+        if (d.owner != null) xOwner = d.owner; else if (!xPlayer && !d.why.equals("typing")) xOwner = "";
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
             // This scan began before the player appeared, so its answer is already old.
