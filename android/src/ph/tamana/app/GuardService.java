@@ -167,6 +167,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         touchSeen = true;
         if (open()) return;
         poke(GAP);
+        shield.stretch();
         String app = front;
         if (shielded || app == null) return;
         if (Rules.players(app).length > 0) hurry(BURST);
@@ -424,7 +425,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private void pageTurned(AccessibilityEvent e) {
         if (now.kind != Rules.Kind.LOCK || now.why.equals("Explore")) { firstPage = -1; return; }
         CharSequence c = e.getClassName();
-        if (c == null || !c.toString().contains("ViewPager") || e.getFromIndex() < 0) return;
+        boolean x = Rules.X.equals(front) && c != null && c.toString().contains("RecyclerView");
+        if (c == null || !x && !c.toString().contains("Pager") || e.getFromIndex() < 0) return;
         if (firstPage < 0) firstPage = e.getFromIndex();
         else if (e.getFromIndex() > firstPage) { firstPage = -1; performGlobalAction(GLOBAL_ACTION_BACK); }
     }
@@ -545,6 +547,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 if (live == null || now != d) return;
                 // Still loading: put the cover where it will end up, so it goes up once and stays.
                 if (leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
+                shield.loose = Rules.X.equals(s.app);
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  !d.why.equals("Explore"));

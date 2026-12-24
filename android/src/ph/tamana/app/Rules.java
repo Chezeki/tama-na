@@ -452,14 +452,14 @@ public final class Rules {
         if (says("edit profile", "set up profile") || says("following") && says("followers")) return allow("profile");
         if (s.keyboardTop < s.h) return allow("typing");
         boolean post = title("post", "tweet", "article", "thread");
-        if (!post && !bar && b("x_videos") && xPlayer()) return lock("single X video", 0, s.h);
+        if (!post && !bar && b("x_videos") && xPlayer()) return lock("single X video", 0, xVideoEnd());
         if (post) return allow("single post on X");
         // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
         if (says("bookmarks") && says("profile")) return allow("side menu");
         if (lit != null && !b(litPart)) return allow("X page allowed");
         if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
         if (chats != null && isSelected(chats)) return allow("messages");
-        if (!bar && s.inPlayer && b("x_videos")) return lock("single X video", 0, s.h);
+        if (!bar && s.inPlayer && b("x_videos")) return lock("single X video", 0, xVideoEnd());
         return allow("nothing to block");
     }
 
@@ -507,6 +507,14 @@ public final class Rules {
             for (String w : words) if (v.equals(w) || v.matches("[\\d.,kmb ]+ " + w)) return true;
         }
         return false;
+    }
+
+    /** The lock stops above the seek bar, so dragging it works as usual. While it is hidden the lock covers the whole video. */
+    private int xVideoEnd() {
+        int end = s.h;
+        for (Node n : s.nodes)
+            if (onScreen(n) && n.cls.endsWith("SeekBar") && n.w() > s.w * 0.3 && n.t > s.h * 0.5) end = Math.min(end, n.t - s.h * 15 / 1000);
+        return end;
     }
 
     private boolean xPlayer() {

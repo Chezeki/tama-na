@@ -1,5 +1,12 @@
 # Changes
 
+## 2.2.3
+
+- X: you can drag the seek bar and double tap to skip in a video again
+- Quicker taps on locked videos
+- New help for YouTube's buttons staying on screen, in Fix a problem
+- The PC version works the same as 1.5
+
 ## 2.2.2
 
 - One version for everyone, and some tidying up inside

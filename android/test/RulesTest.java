@@ -107,8 +107,8 @@ public class RulesTest {
         xTabs("Home"); desc("", 900, 700, 1300, 800).text = "Edit profile"; is("X my profile", Kind.ALLOW, "profile");
         xTabs("Home"); desc("", 40, 900, 400, 960).text = "312 Following"; desc("", 420, 900, 800, 960).text = "1.2K Followers"; is("X a friend's profile", Kind.ALLOW, "profile");
         xTabs("Home"); desc("", 100, 900, 700, 1000).text = "Profile"; desc("", 100, 1200, 700, 1300).text = "Bookmarks"; is("X side menu", Kind.ALLOW, "side menu");
-        screen("x"); Node vid = add("", 0, 0, 1440, 3000); vid.cls = "android.view.TextureView"; is("X video from bookmarks", Kind.LOCK, "single X video");
-        screen("x"); vid = add("", 100, 2700, 1340, 2760); vid.cls = "android.widget.SeekBar"; is("X wide video with a seek bar", Kind.LOCK, "single X video");
+        screen("x"); Node vid = add("", 0, 0, 1440, 3000); vid.cls = "android.view.TextureView"; d = is("X video from bookmarks", Kind.LOCK, "single X video"); check("covers the whole video while the controls are hidden", d.bottom == s.h);
+        screen("x"); vid = add("", 100, 2700, 1340, 2760); vid.cls = "android.widget.SeekBar"; d = is("X wide video with a seek bar", Kind.LOCK, "single X video"); check("leaves the seek bar free", d.bottom < 2700 && d.bottom > 2600);
         screen("x"); add("", 0, 900, 1440, 1700).cls = "android.view.TextureView"; s.inPlayer = true; is("X wide video, controls faded", Kind.LOCK, "single X video");
         s.inPlayer = false; is("X list with a small video", Kind.ALLOW, null);
         screen("x"); desc("", 200, 130, 500, 230).text = "Post"; vid = add("", 0, 300, 1440, 2600); vid.cls = "android.view.TextureView"; s.inPlayer = true; is("X single post", Kind.ALLOW, "single post on X");

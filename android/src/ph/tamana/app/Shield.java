@@ -296,6 +296,18 @@ final class Shield {
     private void update() { try { if (view != null) wm.updateViewLayout(view, lp); } catch (RuntimeException ignored) { } }
 
     /** Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath. */
+    /** X skips with a double tap and then single taps. After the first one, let the next ones reach it directly. */
+    boolean loose;
+    private static final int LOOSE = 480;
+
+    /** Another tap while the lock was aside: stay aside a little longer. */
+    void stretch() {
+        if (!loose || !(view instanceof Lock)) return;
+        Lock v = (Lock) view;
+        if ((v.own.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0) return;
+        v.removeCallbacks(v.back); v.postDelayed(v.back, LOOSE);
+    }
+
     private void pass(final Lock v, final float x, final float y, final float toX, final float toY, final long ms) {
         v.own.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { return; }
@@ -303,7 +315,7 @@ final class Shield {
         v.removeCallbacks(v.back);
         // Once the finger is down below, Android keeps that touch there, so the lock can return before it lifts.
         v.sentX = x; v.sentY = y; v.sentAt = SystemClock.uptimeMillis();
-        v.postDelayed(v.back, 60 + 90);
+        v.postDelayed(v.back, loose ? LOOSE : 60 + 90);
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -413,6 +425,7 @@ final class Shield {
                     break;
                 case MotionEvent.ACTION_UP:
                     long ms = Math.max(30, Math.min(900, e.getEventTime() - at));
+                    if (!moved && ms < 250) ms = 30;   // A tap. Done sooner, so a second one doesn't run into it.
                     if (many) break;
                     if (!moved) {
                         if (isFloor && host.floorTap(x, y)) break;
