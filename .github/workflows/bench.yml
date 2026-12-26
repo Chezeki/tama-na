@@ -29,7 +29,7 @@ jobs:
         run: android/bench/build.sh
       - name: Start the phone
         run: |
-          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $HOME/avd
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $HOME/avd
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "emulator" "platform-tools" "system-images;android-${{ matrix.api }};default;x86_64" > /dev/null
           echo no | avdmanager create avd -n p -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 --force
@@ -40,6 +40,7 @@ jobs:
       - name: Use it
         working-directory: android/bench
         run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
           adb shell settings put global window_animation_scale 1; adb shell svc power stayon true; adb shell input keyevent 82
           adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
           for a in com.instagram.android com.twitter.android tamana; do adb install -r -g out/$a.apk; done
