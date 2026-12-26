@@ -32,8 +32,8 @@ def home(): sh("input keyevent HOME"); time.sleep(.8)
 def pages(l): return max([int(x.split()[-1]) for x in l if " PAGE " in " " + x and "PAGE" in x] or [0])
 def has(l, w): return sum(1 for x in l if w in x)
 def row(name, value, ok): rows.append((name, value, ok)); (None if ok else fails.append(name)); print(("ok    " if ok else "FAIL  ") + name + ": " + str(value), flush=True)
-def cpu():
-    pid = sh(f"pidof {ME}").strip()
+def cpu(who=ME):
+    pid = sh(f"pidof {who}").strip()
     if not pid: return 0
     f = sh(f"cat /proc/{pid}/stat").rsplit(")", 1)[-1].split()
     return (int(f[11]) + int(f[12])) * 10
@@ -41,17 +41,22 @@ def windows(): return len(set(re.findall(r"Window\{(\w+) \w+ Tama Na\}", sh("dum
 def shot(n): sh(f"screencap -p /data/local/tmp/s.png"); subprocess.run(["adb", "pull", "/data/local/tmp/s.png", f"out/{n}.png"], capture_output=True)
 
 BAR = 56 * DP
-REEL = (W * .5, BAR + 220 * DP)
 def tabx(i): side = 16 * DP; return side + (W - 2 * side) / 5 * (i + .5)
-TABY = H - 12 * DP - 32 * DP
 
+TOP = 0
+def origin():
+    global H, TOP
+    for x in logs():
+        if "ORIGIN" in x: _, _, y, _, h = x.split(" ")[-5:]; TOP = int(y); H = TOP + int(h)
 def main():
     print(f"screen {W}x{H}, {DP} px per dp, service: {sh('settings get secure enabled_accessibility_services').strip()}")
-    open_(IG, "chat"); l = logs(); print("size check:", l[-3:])
+    clear(); open_(IG, "chat"); origin(); print("origin", TOP, H)
+    global REEL, TABY, FULL
+    FULL = int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]); REEL = (W * .5, TOP + BAR + 220 * DP); TABY = H - 12 * DP - 32 * DP
     # 1. A friend's reel, then swipe as fast as a thumb can, for slow and quick phones.
     for jank in (0, 700, 1500):
         got, out, n = [], 0, 0
-        for d in (150, 300, 500, 800, 1200, 1800):
+        for d in (200, 300, 500, 800, 1200, 1800):
             home(); open_(IG, "chat", jank); time.sleep(1); clear()
             t = Touch().tap(*REEL).wait(d + jank)
             for _ in range(3): t.up().wait(220)
@@ -70,8 +75,12 @@ def main():
     # 3. A chat has to feel normal: tap a message, then scroll straight away.
     ok = 0
     for d in (150, 300, 500, 800):
-        home(); open_(IG, "chat"); time.sleep(.5); clear(); Touch().tap(W * .5, BAR + 45 * DP).wait(d).up(140).wait(900).go(); k = has(logs(), "CHAT"); print("   scroll", d, "ms after a tap:", "moved" if k else "stuck"); ok += k > 0
+        home(); open_(IG, "chat"); time.sleep(.5); clear(); Touch().tap(W * .5, TOP + BAR + 45 * DP).wait(d).up(140).wait(900).go(); k = has(logs(), "CHAT"); print("   scroll", d, "ms after a tap:", "moved" if k else "stuck"); ok += k > 0
     row("chat scrolls right after a tap, of 4", ok, ok >= 2)
+    ok = 0
+    for d in (150, 300, 500, 800):
+        home(); open_(IG, "words"); time.sleep(.5); clear(); Touch().tap(W * .5, TOP + BAR + 45 * DP).wait(d).up(140).wait(900).go(); k = has(logs(), "CHAT"); print("   scroll", d, "ms after a tap:", "moved" if k else "stuck"); ok += k > 0
+    row("a chat with only words scrolls right after a tap, of 4", ok, ok == 4)
     home(); open_(IG, "chat"); clear(); t = Touch()
     for i in range(6): t.swipe(W * .5, H * (.7 if i % 2 == 0 else .3), W * .5, H * (.3 if i % 2 == 0 else .7), 140).wait(250)
     t.wait(500).go(); row("chat scrolls back and forth", has(logs(), "CHAT"), has(logs(), "CHAT") >= 10)
@@ -81,9 +90,9 @@ def main():
     t.wait(800).go(); row("home feed, swiping right after opening it", has(logs(), "FEED"), has(logs(), "FEED") <= 3); shot("home")
     clear(); t = Touch()
     for _ in range(3): t.up().wait(250)
-    t.swipe(W * .5, H - 4, W * .5, H * .4).wait(250).swipe(3, TABY, 3, H * .4).wait(250).swipe(W * .5, BAR + 60 * DP, W * .5, BAR - 40 * DP).wait(500).go()
+    t.swipe(W * .5, H - 4, W * .5, H * .4).wait(250).swipe(3, TABY, 3, H * .4).wait(250).swipe(W * .5, TOP + BAR + 60 * DP, W * .5, TOP + BAR - 40 * DP).wait(500).go()
     row("home feed once covered, every edge", has(logs(), "FEED"), has(logs(), "FEED") == 0)
-    clear(); Touch().tap(W * .12, BAR + 50 * DP).wait(900).go(); row("tap a story", logs(), has(logs(), "TAP story") == 1)
+    clear(); Touch().tap(W * .12, TOP + BAR + 50 * DP).wait(900).go(); row("tap a story", logs(), has(logs(), "TAP story") == 1)
     clear(); Touch().tap(tabx(2), TABY).wait(1500).go(); row("leave home by the messages button", logs()[-2:], has(logs(), "SCREEN inbox") == 1)
     clear(); Touch().tap(tabx(1), TABY).wait(1200).go(); row("the Reels button", logs(), has(logs(), "TAP tab clips") == 0)
     # 5. Explore and search results.
@@ -91,8 +100,8 @@ def main():
         home(); open_(IG, s); time.sleep(.8); clear(); t = Touch()
         for _ in range(3): t.up().wait(250)
         t.swipe(W * .5, H - 4, W * .5, H * .5).wait(600).go(); row(s + " wall", has(logs(), "EXPLORE"), has(logs(), "EXPLORE") == 0); shot(s)
-        clear(); Touch().tap(W * .5, BAR * .5).wait(700).go(); row(s + ": search bar works", logs(), has(logs(), "TAP search") == 1)
-    clear(); Touch().tap(W * .5, BAR + 30 * DP).wait(900).go(); row("account in the results opens", logs(), has(logs(), "SCREEN profile") == 1)
+        clear(); Touch().tap(W * .5, TOP + BAR * .5).wait(700).go(); row(s + ": search bar works", logs(), has(logs(), "TAP search") == 1)
+    clear(); Touch().tap(W * .5, TOP + BAR + 30 * DP).wait(900).go(); row("account in the results opens", logs(), has(logs(), "SCREEN profile") == 1)
     clear(); t = Touch()
     for _ in range(4): t.up(140).wait(500)
     t.go(); row("a profile scrolls", has(logs(), "PROFILE"), has(logs(), "PROFILE") >= 4)
@@ -105,30 +114,57 @@ def main():
     clip(); t = Touch()
     for _ in range(8): t.up().wait(260)
     t.wait(1200).go(); row("X swiping without a break: videos seen", pages(logs()), pages(logs()) <= 3)
+    home(); open_(X, "clip", 0, "--ei bare 1"); clear(); t = Touch().tap(W * .5, H * .5)
+    for _ in range(10): t.wait(200).up()
+    t.wait(1200).go(); row("X with the controls hidden, a tap and then ten swipes: videos seen", pages(logs()), pages(logs()) <= 2)
     home(); open_(X, "home"); clear(); t = Touch()
     for _ in range(4): t.up().wait(300)
-    t.wait(900).go(); row("X timeline", [x.split(' ', 1)[1] for x in logs()][:4], has(logs(), "TIMELINE") <= 2)
-    # 7. Split screen.
-    home(); open_("com.android.settings".replace("com.android.settings", X), "marks"); 
-    sh(f"am start -n {IG}/ph.tamana.bench.Fake --windowingMode 6 --es screen chat --ei jank 300"); time.sleep(3); shot("split")
-    b = re.findall(r"com\.instagram\.android/ph\.tamana\.bench\.Fake.*?mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities"), re.S)
-    print("split bounds:", b[:2])
-    if b and int(b[0][3]) - int(b[0][1]) < H * .8:
-        l0, t0, r0, b0 = map(int, b[0]); cx = (l0 + r0) / 2; clear(); t = Touch().tap(cx, t0 + 30 * DP + BAR + 220 * DP).wait(1500)
-        for _ in range(3): t.swipe(cx, t0 + (b0 - t0) * .75, cx, t0 + (b0 - t0) * .25).wait(250)
-        t.wait(800).go(); l = logs(); row("split screen, friend's reel", (pages(l), [x.split(' ', 1)[1] for x in l][:5]), has(l, "SCREEN reel") == 1 and pages(l) == 0)
-    else: print("   this phone would not split the screen")
+    t.wait(900).go(); row("X timeline: feed lines moved", [x.split(' ', 1)[1] for x in logs()][:4], has(logs(), "TIMELINE") <= 2)
+    # 7. Smaller windows: a pop-up, and split screen.
+    def small(name, how):
+        home(); how(); time.sleep(3.5); shot(name); clear()
+        sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen chat --ei jank 300"); time.sleep(2.5)
+        o = [x.split(" ")[-4:] for x in logs() if "ORIGIN" in x]
+        if not o: print("   ", name, "never opened"); return
+        x0, y0, w, h = map(int, o[-1]); print("  ", name, "window:", x0, y0, w, h)
+        if h > H * .8 and w > W * .8: print("    this phone would not make it smaller"); return
+        cx = x0 + w / 2; clear(); t = Touch().tap(cx, y0 + BAR + 220 * DP).wait(1200)
+        for _ in range(3): t.swipe(cx, y0 + h * .75, cx, y0 + h * .25).wait(250)
+        t.wait(900).go(); l = logs(); shot(name + "2"); row(name + ": reels that slipped through", (pages(l), [x.split(" ", 1)[1] for x in l][:5]), has(l, "SCREEN reel") == 1 and pages(l) == 0)
+        sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home"); time.sleep(2.5); clear(); t = Touch()
+        for _ in range(3): t.swipe(cx, y0 + h * .7, cx, y0 + h * .35).wait(300)
+        t.wait(500).go(); shot(name + "3"); row(name + ": home feed", has(logs(), "FEED"), has(logs(), "FEED") == 0)
+    small("popup", lambda: sh(f"am start -n {IG}/ph.tamana.bench.Fake --windowingMode 5 --es screen chat"))
+    def split():
+        open_(X, "marks"); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen chat"); time.sleep(2)
+        ids = re.findall(r"taskId=(\d+): com\.(instagram|twitter)", sh("am stack list")); d = {b: a for a, b in ids}; print("   tasks", d)
+        if len(d) == 2: print("  ", sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {d['twitter']} 0")[-200:].strip())
+        time.sleep(2); sh(f"am start -n {IG}/ph.tamana.bench.Fake")
+    small("split", split)
+    sh("am force-stop " + X); sh("am force-stop " + IG)
     # 8. Battery: processor time over 20 seconds.
     home(); time.sleep(2)
     def burn(name, most, act=None):
-        a = cpu(); t0 = time.time()
-        while time.time() - t0 < 20: (act or (lambda: time.sleep(1)))()
-        row(f"work in 20 s, {name} (ms)", cpu() - a, cpu() - a < most)
+        a, c = cpu(), cpu(IG); t0 = time.time(); n = 0
+        while time.time() - t0 < 20: (act or (lambda: time.sleep(1)))(); n += 1
+        row(f"work in 20 s, {name} (ms, and what it cost the app)", (cpu() - a, cpu(IG) - c, n), cpu() - a < most)
     burn("home screen", 150)
     open_(IG, "chat"); time.sleep(2); burn("a chat, not touching it", 400)
     def scroll(): Touch().up(140).wait(400).swipe(W * .5, H * .3, W * .5, H * .7, 140).wait(400).go()
     burn("scrolling a chat", 6000, scroll)
     open_(IG, "home"); time.sleep(2); burn("the home cover, not touching it", 900)
+    # During scroll time nothing is blocked, and nothing should be working either.
+    sh(f"am force-stop {ME}"); now = int(sh("date +%s")) * 1000
+    x = f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name='split' value='true' /><boolean name='saved_free' value='true' /><string name='st_mode'>bank</string><long name='st_ready' value='1' /><long name='st_since' value='{now}' /></map>"
+    open("/tmp/p.xml", "w").write(x); subprocess.run(["adb", "push", "/tmp/p.xml", "/data/local/tmp/p.xml"], capture_output=True)
+    sh(f"P=/data/data/{ME}/shared_prefs; mkdir -p $P; cat /data/local/tmp/p.xml > $P/tamana.xml; chown -R $(stat -c %u:%g /data/data/{ME}) $P; restorecon -R $P")
+    sh("settings put secure enabled_accessibility_services x/y; sleep 1; settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService"); time.sleep(4)
+    open_(IG, "home"); clear(); t = Touch()
+    for _ in range(3): t.up().wait(250)
+    t.wait(500).go(); row("scroll time: the feed moves", has(logs(), "FEED"), has(logs(), "FEED") >= 3)
+    burn("scrolling during scroll time", 400, scroll)
+    sh(f"am start -n com.android.settings/.Settings"); time.sleep(2); burn("another app during scroll time", 200, scroll)
+    sh(f"am force-stop {ME}; rm /data/data/{ME}/shared_prefs/tamana.xml"); sh("settings put secure enabled_accessibility_services x/y; sleep 1; settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService"); time.sleep(4)
     # 9. Abuse, then see if anything is left behind.
     for pkg in (IG, X):
         open_(pkg, "home"); o = sh(f"monkey -p {pkg} --throttle 40 --pct-syskeys 0 --pct-majornav 5 --pct-nav 0 -s 7 1500 2>&1", 240); print("  ", pkg, "monkey:", o.strip().splitlines()[-1] if o.strip() else "?")

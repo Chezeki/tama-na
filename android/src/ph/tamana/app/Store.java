@@ -13,7 +13,7 @@ import org.json.JSONObject;
 final class Store {
     private final SharedPreferences p;
     private final int build;
-    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; split(); }
+    Store(Context c) { p = c.getSharedPreferences("tamana", Context.MODE_PRIVATE); int b = 0; try { b = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception ignored) { } build = b; split(); tidy(); }
 
     static final long WAIT = 10 * 60 * 1000;
 
@@ -44,6 +44,16 @@ final class Store {
                 if (p.contains("on_" + app)) e.putBoolean("on_" + part, p.getBoolean("on_" + app, true));
                 if (p.contains("off_" + app)) e.putLong("off_" + part, p.getLong("off_" + app, 0));
             }
+        e.apply();
+    }
+
+    /** Old daily counts are never shown again, so let them go. Checked once a day. */
+    private void tidy() {
+        String today = day(0), oldest = day(8);
+        if (p.getString("tidied", "").equals(today)) return;
+        SharedPreferences.Editor e = p.edit().putString("tidied", today);
+        for (String k : p.getAll().keySet())
+            if (k.matches("(feeds|swipes|checks|ms)_\\d{4}-\\d\\d-\\d\\d") && k.substring(k.indexOf('_') + 1).compareTo(oldest) < 0) e.remove(k);
         e.apply();
     }
 

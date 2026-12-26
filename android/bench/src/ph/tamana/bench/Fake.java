@@ -15,13 +15,14 @@ import android.widget.*;
  * It writes down every page turned and every tap, so a script can tell what got through.
  */
 public class Fake extends Activity {
-    int W, H; float dp; FrameLayout root; String at = ""; long jank;
+    int W, H; float dp; FrameLayout root; String at = ""; long jank; boolean controls = true;
     static void log(String s) { Log.i("BENCH", SystemClock.uptimeMillis() + " " + s); }
 
-    @Override protected void onCreate(Bundle b) { super.onCreate(b); size(); show(getIntent()); }
+    @Override protected void onCreate(Bundle b) { super.onCreate(b); setContentView(new FrameLayout(this)); findViewById(android.R.id.content).post(new Runnable() { @Override public void run() { size(); show(getIntent()); } }); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); getWindow().getDecorView().postDelayed(new Runnable() { @Override public void run() { size(); go(at); } }, 400); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); size(); show(i); }
-    void size() { android.graphics.Point p = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getSize(p); W = p.x; H = p.y; dp = getResources().getDisplayMetrics().density; }
-    void show(Intent i) { jank = i.getIntExtra("jank", 700); String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
+    void size() { android.graphics.Point p = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getSize(p); W = p.x; H = p.y; View c = findViewById(android.R.id.content); if (c != null && c.getHeight() > 0) { W = c.getWidth(); H = c.getHeight(); } dp = getResources().getDisplayMetrics().density; }
+    void show(Intent i) { jank = i.getIntExtra("jank", 700); controls = i.getIntExtra("bare", 0) == 0; String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
 
     int id(String n) { return getResources().getIdentifier(n, "id", getPackageName()); }
     <T extends View> T put(ViewGroup in, T v, String id, int l, int t, int w, int h) {
@@ -40,6 +41,8 @@ public class Fake extends Activity {
         root = new FrameLayout(this); root.setBackgroundColor(Color.WHITE);
         if (getPackageName().contains("twitter")) x(s); else insta(s);
         setContentView(root);
+        final FrameLayout r = root;
+        r.post(new Runnable() { @Override public void run() { int[] p = new int[2]; r.getLocationOnScreen(p); log("ORIGIN " + p[0] + " " + p[1] + " " + r.getWidth() + " " + r.getHeight()); } });
     }
 
     @Override public void onBackPressed() {
@@ -49,17 +52,17 @@ public class Fake extends Activity {
 
     void insta(String s) {
         int bar = (int) (56 * dp), tabs = (int) (64 * dp), navTop = H - tabs - (int) (12 * dp);
-        boolean bottom = !s.equals("chat") && !s.equals("reel");
+        boolean bottom = !s.equals("chat") && !s.equals("words") && !s.equals("reel");
         if (s.equals("home")) {
             put(root, scroller("FEED", 40), null, 0, bar + (int) (110 * dp), W, H);
             put(root, text("Logo", 0xFFEEEEEE), "main_feed_action_bar", 0, 0, W, bar);
             HorizontalScrollView hs = new HorizontalScrollView(this); LinearLayout row = new LinearLayout(this); hs.addView(row);
             for (int i = 0; i < 9; i++) { View c = put(row, text("" + i, 0xFFCCCCFF), null, 0, 0, W / 4, (int) (100 * dp)); c.setContentDescription("person " + i + "'s story"); tap(c, "story " + i, null); }
             put(root, hs, "reels_tray_container", 0, bar, W, (int) (110 * dp));
-        } else if (s.equals("chat")) {
+        } else if (s.equals("chat") || s.equals("words")) {
             put(root, text("A friend", 0xFFEEEEEE), "direct_thread_header", 0, 0, W, bar);
             ScrollView sv = scroller("CHAT", 0); LinearLayout l = (LinearLayout) sv.getChildAt(0);
-            for (int i = 0; i < 12; i++) { final boolean reel = i % 3 == 1; TextView v = put(l, text(reel ? "a reel" : "hello " + i, reel ? 0xFFFFCCCC : 0xFFEEFFEE), null, 0, 0, W, (int) ((reel ? 260 : 90) * dp));
+            for (int i = 0; i < 30; i++) { final boolean reel = i % 3 == 1 && s.equals("chat"); TextView v = put(l, text(reel ? "a reel" : "hello " + i, reel ? 0xFFFFCCCC : 0xFFEEFFEE), null, 0, 0, W, (int) ((reel ? 260 : 90) * dp));
                 tap(v, reel ? "reel" : "message", reel ? new Runnable() { @Override public void run() { SystemClock.sleep(jank / 2); go("reel"); root.post(new Runnable() { @Override public void run() { SystemClock.sleep(jank / 2); } }); } } : null); }
             put(root, sv, "direct_thread_list", 0, bar, W, H - bar);
         } else if (s.equals("reel")) {
@@ -85,6 +88,7 @@ public class Fake extends Activity {
     /** X has no names on its parts, apart from the video itself. */
     void x(String s) {
         int bar = (int) (56 * dp);
+        if (s.equals("clip") && !controls) { Pager p = new Pager(this, true); put(root, p, "ImmersiveVideo", 0, 0, W, H - (int) (110 * dp)); return; }
         if (s.equals("clip")) {
             int seek = H - (int) (110 * dp);
             Pager p = new Pager(this, true); p.names = true; put(root, p, "ImmersiveVideo", 0, 0, W, seek);

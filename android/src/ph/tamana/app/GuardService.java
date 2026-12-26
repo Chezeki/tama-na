@@ -23,7 +23,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Watches the four apps, asks Rules what to do, and does it. */
+/** Watches the five apps, asks Rules what to do, and does it. */
 public final class GuardService extends AccessibilityService implements Shield.Host {
     static volatile GuardService live;
 
@@ -44,7 +44,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private boolean chatPass;
     private volatile long openUntil;   // Scroll time: until then, do nothing at all.
     private long warnedFor;
-    private String lastWhy = "", from = "";
+    private String lastWhy = "";
+    private volatile String from = "";
     private volatile int shieldTop, shieldBottom;
     private volatile long rest = GAP;
     private boolean hushed;
@@ -57,6 +58,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private long lastCount, lastJump, lastRewind;
     private int jumps, rewinds, firstPage = -1;
     private View grab;
+    private volatile Rect win;         // The app's own window when it doesn't fill the phone, or null.
+    private volatile boolean media = true;
+    private volatile long lastAcross = -100000, lastMoved = -100000;
 
     // Pace. The screen rarely changes unless someone touches it, so be quick after a touch and lazy otherwise.
     private static final long AWAKE = 1500, BURST = 1100;
@@ -143,6 +147,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean late = app != null && !bursting && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 6000;
         if (app != null && !shielded && (opened || !touchSeen || late) && Rules.players(app).length > 0) probeSoon(app, pkg);
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            if (app != null) lastMoved = SystemClock.uptimeMillis();
             // A reel opening sends one of these too, from its pager. Only a list that moves means someone is scrolling.
             boolean pager = e.getClassName() != null && e.getClassName().toString().contains("Pager");
             if (app != null && !pager) lastScroll = SystemClock.uptimeMillis();
@@ -168,11 +173,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
         touchSeen = true;
         if (open()) return;
         poke(GAP);
-        shield.stretch();
+        if (lastTouch - lastMoved > 700) shield.stretch();   // Not while something is moving: that is a swipe, not a skip.
         String app = front;
         if (shielded || app == null) return;
         if (Rules.players(app).length > 0) hurry(BURST);
-        if (!typing && preTouch == 0 && tapCouldOpenVideo(app)) {
+        if (!typing && preTouch == 0 && media && tapCouldOpenVideo(app)) {
             final long touch = lastTouch;
             if (touch - lastScroll < 250) { note("stopped a list"); return; }   // A finger stopping a moving list is not a tap.
             ui.postDelayed(new Runnable() { @Override public void run() { maybePreLock(touch); } }, TAP);
@@ -204,7 +209,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (live == null || shielded || open() || preTouch != 0 || front == null || !store.active(front) || !tapCouldOpenVideo(front) || size.y <= size.x) return;
         preTouch = touch;
         note("locked early, " + why);
-        shield.preLock(bar("status_bar_height"), size.y - bar("navigation_bar_height"));
+        Rect w = win;
+        frame(w);
+        shield.preLock(w != null ? w.top : bar("status_bar_height"), w != null ? w.bottom : size.y - bar("navigation_bar_height"));
         poke(Math.max(20, touch + SURE + 20 - SystemClock.uptimeMillis()));
         ui.postDelayed(new Runnable() { @Override public void run() { if (preTouch == touch) endPre("gave up waiting"); } }, PRE);
     }
@@ -239,7 +246,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             String app = Rules.appFor(frontPkg);
             if (live == null || shielded || app == null || SystemClock.uptimeMillis() > burstUntil) { bursting = false; return; }
             try { probe(app, frontPkg); } catch (RuntimeException e) { fail(e); }
-            fast.postDelayed(this, preTouch != 0 ? 100 : 35);   // Already locked: leave Instagram some air.
+            fast.postDelayed(this, preTouch != 0 || !media ? 100 : 35);   // Already locked, or nothing here to open: leave the app some air.
         }
     };
 
@@ -273,6 +280,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         long left = openUntil - t;
         if (left <= 5 * 60000 && left > 60000 && warnedFor != openUntil) { warnedFor = openUntil; say(Math.max(1, Math.round(left / 60000f)) + " minutes of scroll time left."); }
         setGuard(null); clear();
+        // Nothing to look for, so don't let Android wake us for every little change either.
+        setFull(false); front = null;
         poke(left > 5 * 60000 ? left - 5 * 60000 : left + 20);
         return true;
     }
@@ -321,11 +330,14 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 hitAt = SystemClock.uptimeMillis();
                 note("player found"); preTouch = 0;
                 int low = size.y - (size.y > size.x ? bar("navigation_bar_height") : 0), high = size.y > size.x ? bar("status_bar_height") : 0;
+                final Rect w = win;
+                if (w != null) { high = w.top; low = w.bottom; }
                 shieldTop = ig ? high : Math.max(high, r.top); shieldBottom = ig ? low : Math.min(low, r.bottom);
                 shielded = true;
                 final int top = shieldTop, bottom = shieldBottom;
                 ui.post(new Runnable() { @Override public void run() {
                     if (live == null || !shielded) return;
+                    frame(w);
                     shield.show(Rules.Kind.LOCK, top, bottom, "Tama na.", "Just this one", null, true);
                     shield.cancelTouch();
                 } });
@@ -337,7 +349,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
             if (muted || shielded) return;
             if (SystemClock.uptimeMillis() < quietUntil) return;
             hitAt = SystemClock.uptimeMillis();
-            final int[] h = store.on("instagram_stories") ? null : homeLook;
+            final Rect w = win;
+            final int[] h = store.on("instagram_stories") || w != null ? null : homeLook;
             if (h != null && h[0] == size.x && h[1] == size.y) {   // Seen this page before: cover it right away.
                 shieldTop = h[4]; shieldBottom = Math.max(h[3], h[6]);
                 shielded = true;
@@ -349,10 +362,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 poke(0);
                 return;
             }
-            shieldTop = bar("status_bar_height"); shieldBottom = size.y * 88 / 100;
+            shieldTop = w != null ? w.top : bar("status_bar_height"); shieldBottom = w != null ? w.top + w.height() * 88 / 100 : size.y * 88 / 100;
             shielded = true;
             ui.post(new Runnable() { @Override public void run() {
                 if (live == null || !shielded) return;
+                frame(w);
                 shield.show(Rules.Kind.LOCK, shieldTop, shieldBottom, "", "", null, false);
                 shield.cancelTouch();
             } });
@@ -364,7 +378,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private static final String HOME_LINE = "That's the end of the feed. Stories are up top.";
 
+    private void frame(Rect w) { if (w == null) shield.frame(0, 0); else shield.frame(w.left, w.width()); }
+
     private void showHome(int[] h) {
+        frame(null);
         String note = store.note().trim();
         shield.strip(h[4], h[2], !rowStuck);
         shield.floor(new int[]{h[5], h[6]}, h[7] == 1 ? new int[]{h[8], h[9], h[10], h[11]} : null);
@@ -403,10 +420,16 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 && one(root, pkg, "reel_viewer_root") == null;
     }
 
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> bars = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
     private int bar(String name) {
+        Integer v = bars.get(name);
+        if (v != null) return v;
         int id = getResources().getIdentifier(name, "dimen", "android");
-        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+        v = id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+        bars.put(name, v);
+        return v;
     }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); bars.clear(); poke(200); }
 
     private void setGuard(final int[] r) {
         if (java.util.Arrays.equals(r, guard)) return;
@@ -425,6 +448,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
     /** Backstop: if a locked reel somehow moves on to the next one, go back. */
     private void pageTurned(AccessibilityEvent e) {
         if (now.kind != Rules.Kind.LOCK || now.why.equals("Explore")) { firstPage = -1; return; }
+        // Photos in one post turn sideways. That is not the next post.
+        if (SystemClock.uptimeMillis() - lastAcross < 1500) { firstPage = -1; return; }
         CharSequence c = e.getClassName();
         boolean x = Rules.X.equals(front) && c != null && c.toString().contains("RecyclerView");
         if (c == null || !x && !c.toString().contains("Pager") || e.getFromIndex() < 0) return;
@@ -483,7 +508,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // Between two screens there is briefly no window to read. Don't drop a lock that only just went up.
         if (s == null && front == null && shielded && SystemClock.uptimeMillis() - hitAt < 800) { poke(60); return; }
         if (s == null || !active(s.app)) { setGuard(null); clear(); return; }
-        if (Rules.WEB.equals(s.app) && !active(Rules.siteFor(s.url))) { clear(); return; }
+        if (Rules.WEB.equals(s.app) && !active(Rules.siteFor(s.url))) { setGuard(null); clear(); return; }
 
         boolean linked = Rules.YT.equals(s.app) || Rules.FB.equals(s.app);
         if (linked) {
@@ -493,10 +518,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
         s.canGoBack = ytSeen;
         s.noStories = SystemClock.uptimeMillis() - storiesGone < 4000;
-        s.off.clear();
-        for (String app : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(app)) if (!store.on(part)) s.off.add(part);
         s.inPlayer = xPlayer; s.xOwner = xOwner;
         final Rules.Decision d = Rules.decide(s);
+        Rules.place(d, s.x, s.y);
+        media = d.media;
         if (d.kind != Rules.Kind.ALLOW) { if (!lastWhy.equals(s.app + d.why)) note("look says " + d.why + ", took " + (SystemClock.uptimeMillis() - scanStart)); preTouch = 0; }
         else if (preTouch != 0) { if (scanStart >= preTouch + SURE) endPre("look says " + d.why); else poke(Math.max(40, preTouch + SURE + 10 - SystemClock.uptimeMillis())); }
         xPlayer = Rules.X.equals(s.app) && (d.why.equals("single X video") || d.why.equals("X video") || d.why.equals("next X video"));
@@ -519,7 +544,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
                 || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("saved") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
         // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
-        if (d.kind != Rules.Kind.ALLOW && s.h > s.w) { d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, s.h - bar("navigation_bar_height")); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], s.h - bar("navigation_bar_height")); }
+        if (d.kind != Rules.Kind.ALLOW && size.y > size.x) { int low = size.y - bar("navigation_bar_height"); d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, low); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], low); }
         now = d; place = d.why;
         shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.floor != null ? d.floor[1] : d.bottom;
         setGuard(d.guard);
@@ -527,7 +552,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
         long t = SystemClock.uptimeMillis();
         if (t < quietUntil && (d.why.equals("home feed") || d.why.equals("Explore") || d.toTop != null)) { shielded = true; poke(110); return; }
-        if (d.why.equals("home feed") && d.floor != null && d.stripTop > 0) {
+        final Rect w = win;
+        if (w == null && d.why.equals("home feed") && d.floor != null && d.stripTop > 0) {
             int[] o = d.hole, h = {s.w, s.h, d.top, d.bottom, d.stripTop, d.floor[0], d.floor[1], o == null ? 0 : 1, o == null ? 0 : o[0], o == null ? 0 : o[1], o == null ? 0 : o[2], o == null ? 0 : o[3]};
             if (!java.util.Arrays.equals(h, homeLook)) { homeLook = h; store.setHome(h); }
         }
@@ -548,8 +574,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
             @Override public void run() {
                 if (live == null || now != d) return;
                 // Still loading: put the cover where it will end up, so it goes up once and stays.
-                if (leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
+                if (w == null && leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
                 shield.loose = Rules.X.equals(s.app);
+                frame(w);
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
@@ -580,7 +607,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
      * and a long scroll on a screen we can't name. Either way, save the layout and say so.
      */
     private void checkUp(final Rules.Screen s, final Rules.Decision d) {
-        if (Rules.WEB.equals(s.app) || s.w > s.h) return;
+        if (Rules.WEB.equals(s.app) || s.w > s.h || win != null) return;
         long t = SystemClock.uptimeMillis();
         if (!visit.equals(s.app) || t - visitSeen > 300000) {
             visit = s.app; visitStart = t; visitScans = 0; strayScrolls = 0; visitKnown = visitClosed = false;
@@ -665,12 +692,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
         AccessibilityNodeInfo root = null;
         int keyboard = 0;
         typing = false;
+        AccessibilityWindowInfo mine = null;
         List<AccessibilityWindowInfo> all = getWindows();
         for (AccessibilityWindowInfo w : all) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 Rect r = new Rect(); w.getBoundsInScreen(r);
                 if (r.height() > 200) { keyboard = r.top; typing = true; }
-            } else if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isFocused()) root = w.getRoot();
+            } else if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isFocused()) { root = w.getRoot(); mine = w; }
         }
         if (all.isEmpty()) root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null) {
@@ -686,9 +714,14 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (entered && Rules.IG.equals(app) && SystemClock.uptimeMillis() - lastChat < 6000) from = "";
         if (entered) { lastTouch = SystemClock.uptimeMillis(); if (Rules.players(app).length > 0) hurry(2500); }
         setFull(app != null);
-        if (app == null) return null;
+        if (app == null) { win = null; return null; }
+        Point now = new Point();
+        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(now);
+        size = now;
+        win = smallWindow(all, mine, pkg);
         int barBottom = 0;
-        if (Rules.WEB.equals(app)) {
+        boolean web = Rules.WEB.equals(app);
+        if (web) {
             // Only the address is read here. Unless it is one of the four sites, stop.
             AccessibilityNodeInfo bar = addressBar(root, pkg);
             if (bar != null) {
@@ -707,28 +740,57 @@ public final class GuardService extends AccessibilityService implements Shield.H
         Rules.Screen s = new Rules.Screen();
         s.url = address; s.barBottom = barBottom;
         s.app = app; s.activity = activity; s.shielded = shielded; s.shieldTop = shieldTop; s.shieldBottom = shieldBottom; s.from = from; s.guard = guard; s.keyboardTop = keyboard;
-        Point now = new Point();
-        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(now);
-        size = now;
         s.w = size.x; s.h = size.y;
+        s.off.clear();
+        for (String a : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(a)) if (!store.on(part)) s.off.add(part);
+        Rect w = win;
+        if (w != null) {   // The rules think in whole screens, so give them this window as if it were one.
+            s.x = w.left; s.y = w.top; s.w = w.width(); s.h = w.height();
+            s.shieldTop -= s.y; s.shieldBottom -= s.y; s.barBottom -= s.y;
+            if (keyboard > 0) s.keyboardTop = Math.max(1, Math.min(s.h, keyboard - s.y));
+            int[] g = guard;
+            if (g != null) s.guard = new int[]{g[0] - s.x, g[1] - s.y, g[2] - s.x, g[3] - s.y};
+        }
+        // Most web addresses already say everything, and a web page can be huge. Read it only when that helps.
+        int need = web ? Rules.pageNeeded(s) : 2;
+        if (need == 0) return s;
 
         ArrayList<AccessibilityNodeInfo> queue = new ArrayList<AccessibilityNodeInfo>();
         ArrayList<Rules.Node> made = new ArrayList<Rules.Node>();
-        queue.add(root); made.add(node(root, null));
+        queue.add(root); made.add(node(root, null, s));
         for (int i = 0; i < queue.size() && queue.size() < 1400; i++) {
             AccessibilityNodeInfo n = queue.get(i);
             Rules.Node m = made.get(i);
             // Pages parked off to the side can be big. Nothing in them matters.
             if (m.w() > 0 && m.h() > 0 && (m.r <= 0 || m.l >= s.w || m.b <= 0 || m.t >= s.h)) continue;
-            for (int c = 0; c < n.getChildCount(); c++) {
+            if (need == 1 && m.cls.endsWith("WebView")) continue;
+            for (int c = 0, many = n.getChildCount(); c < many; c++) {
                 AccessibilityNodeInfo kid = n.getChild(c);
                 if (kid == null) continue;
-                queue.add(kid); made.add(node(kid, made.get(i)));
+                queue.add(kid); made.add(node(kid, m, s));
             }
         }
         s.nodes = made;
         return s;
     }
+
+    /**
+     * In split screen or a pop-up the app only has part of the phone. A dialog is small too, but its app is still behind it.
+     */
+    private Rect smallWindow(List<AccessibilityWindowInfo> all, AccessibilityWindowInfo mine, String pkg) {
+        if (mine == null) return null;
+        Rect r = new Rect(); mine.getBoundsInScreen(r);
+        if (r.isEmpty() || fills(r)) return null;
+        for (AccessibilityWindowInfo w : all) {
+            if (w == mine || w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            Rect o = new Rect(); w.getBoundsInScreen(o);
+            if (!fills(o)) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root != null && root.getPackageName() != null && pkg.contentEquals(root.getPackageName())) return null;
+        }
+        return r.height() < size.y / 5 ? null : r;
+    }
+    private boolean fills(Rect r) { return r.width() > size.x * 0.85f && r.height() > size.y * 0.85f; }
 
     private String address = "", addressPkg = "";
 
@@ -743,7 +805,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     private final Rect box = new Rect();
 
-    private Rules.Node node(AccessibilityNodeInfo n, Rules.Node parent) {
+    private Rules.Node node(AccessibilityNodeInfo n, Rules.Node parent, Rules.Screen s) {
         Rules.Node x = new Rules.Node();
         String id = n.getViewIdResourceName();
         if (id != null) x.id = id.substring(id.indexOf('/') + 1);
@@ -751,7 +813,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (n.getContentDescription() != null) x.desc = n.getContentDescription().toString();
         if (n.getText() != null) x.text = n.getText().toString();
         n.getBoundsInScreen(box);
-        x.l = box.left; x.t = box.top; x.r = box.right; x.b = box.bottom;
+        x.l = box.left - s.x; x.t = box.top - s.y; x.r = box.right - s.x; x.b = box.bottom - s.y;
         x.selected = n.isSelected(); x.focused = n.isFocused(); x.scrollable = n.isScrollable();
         x.clickable = n.isClickable(); x.longClickable = n.isLongClickable(); x.visible = n.isVisibleToUser();
         x.parent = parent; x.ref = n;
@@ -776,20 +838,27 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     @Override public void swipeBlocked() { store.count("swipes"); }
 
-    /** dispatchGesture arrived in Android 7, after the SDK this is compiled with, hence the reflection. */
+    private java.lang.reflect.Constructor<?> newStroke, newBuilder;
+    private java.lang.reflect.Method addStroke, build, dispatch;
+
+    /** dispatchGesture arrived in Android 7, after the SDK this is compiled with, hence the reflection. Looked up once. */
     @Override public void touch(float x, float y, float toX, float toY, long ms) {
+        if (toX != x) lastAcross = SystemClock.uptimeMillis();
         try {
             Path path = new Path(); path.moveTo(x, y);
             if (toX != x || toY != y) path.lineTo(Math.max(0, toX), toY);
-            Class<?> stroke = Class.forName("android.accessibilityservice.GestureDescription$StrokeDescription");
-            Class<?> builder = Class.forName("android.accessibilityservice.GestureDescription$Builder");
-            Class<?> gesture = Class.forName("android.accessibilityservice.GestureDescription");
-            Class<?> callback = Class.forName("android.accessibilityservice.AccessibilityService$GestureResultCallback");
-            Object st = stroke.getConstructor(Path.class, long.class, long.class).newInstance(path, 0L, ms);
-            Object b = builder.newInstance();
-            builder.getMethod("addStroke", stroke).invoke(b, st);
-            Object g = builder.getMethod("build").invoke(b);
-            AccessibilityService.class.getMethod("dispatchGesture", gesture, callback, Handler.class).invoke(this, g, null, null);
+            if (dispatch == null) {
+                Class<?> stroke = Class.forName("android.accessibilityservice.GestureDescription$StrokeDescription");
+                Class<?> builder = Class.forName("android.accessibilityservice.GestureDescription$Builder");
+                newStroke = stroke.getConstructor(Path.class, long.class, long.class);
+                newBuilder = builder.getConstructor();
+                addStroke = builder.getMethod("addStroke", stroke); build = builder.getMethod("build");
+                dispatch = AccessibilityService.class.getMethod("dispatchGesture", Class.forName("android.accessibilityservice.GestureDescription"),
+                        Class.forName("android.accessibilityservice.AccessibilityService$GestureResultCallback"), Handler.class);
+            }
+            Object b = newBuilder.newInstance();
+            addStroke.invoke(b, newStroke.newInstance(path, 0L, ms));
+            dispatch.invoke(this, build.invoke(b), null, null);
         } catch (Exception e) { fail(e); }
     }
 
@@ -811,8 +880,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, android.graphics.PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
             try { ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(v, lp); grab = v; } catch (RuntimeException ignored) { }
+            final View me = v;
+            ui.postDelayed(new Runnable() { @Override public void run() { if (grab == me) dropGrab(); } }, 180000);
         } });
-        ui.postDelayed(new Runnable() { @Override public void run() { dropGrab(); } }, 180000);
     }
 
     private void dropGrab() {
@@ -825,7 +895,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         String msg;
         try {
             Rules.Screen s = read();
-            if (s == null) msg = "Open Instagram, TikTok, YouTube or Facebook first, then try again.";
+            if (s == null) msg = "Open Instagram, TikTok, YouTube, Facebook or X first, then try again.";
             else { store.setReport(Report.write(this, s, Rules.decide(s))); msg = "Saved. Open Tama Na to share it."; }
         } catch (RuntimeException e) { msg = "That didn't work. Try again."; }
         final String m = msg;

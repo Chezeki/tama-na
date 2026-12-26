@@ -17,8 +17,12 @@ jobs:
       fail-fast: false
       matrix:
         api: [34]
+        code: [main, new]
     steps:
       - uses: actions/checkout@v4
+      - name: Use the released code
+        if: matrix.code == 'main'
+        run: git fetch -q --depth 1 origin main && git checkout FETCH_HEAD -- android/src android/assets android/test android/res android/AndroidManifest.xml
       - name: Install tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -43,6 +47,8 @@ jobs:
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           adb shell settings put global window_animation_scale 1; adb shell svc power stayon true; adb shell input keyevent 82
           adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+          adb shell settings put global enable_freeform_support 1; adb shell settings put global force_resizable_activities 1
+          adb shell stop; adb shell start; sleep 5; timeout 200 adb shell 'while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 2; done'; sleep 10; adb shell input keyevent 82
           for a in com.instagram.android com.twitter.android tamana; do adb install -r -g out/$a.apk; done
           adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
           adb shell settings put secure accessibility_enabled 1; sleep 4
@@ -50,6 +56,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.api }}
+          name: shots-${{ matrix.code }}-${{ matrix.api }}
           path: android/bench/out/*.png
           if-no-files-found: ignore
