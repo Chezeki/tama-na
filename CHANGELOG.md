@@ -1,5 +1,17 @@
 # Changes
 
+## 2.3
+
+A deep check of everything, this time with real swipes on a test phone.
+
+- Fixed a way around it: in split screen or a pop-up window, a friend's reel could be scrolled
+- A friend's reel locks even sooner after you tap it
+- Chats without videos in them scroll right away after a tap
+- Turning through the photos of a post sideways can no longer send you back
+- Lighter on the battery: during scroll time it does close to nothing, and websites are only read when the address isn't clear enough
+- Small fixes: an invisible blocked button that could stay behind in a browser, and X's video lock staying off if you kept touching the screen
+- The PC version works the same as 1.5
+
 ## 2.2.5
 
 - Instagram: Explore is now covered instead of only locked, and so are the reels in search results. You can still search and scroll through accounts

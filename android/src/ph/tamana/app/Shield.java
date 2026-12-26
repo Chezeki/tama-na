@@ -50,6 +50,18 @@ final class Shield {
     private long shownAt;
     private boolean curtain;
 
+    private int frameLeft, frameWidth;
+
+    /** Keep to the app's own window in split screen or a pop-up. 0, 0 is the whole phone. */
+    void frame(int left, int width) {
+        if (left == frameLeft && width == frameWidth) return;
+        frameLeft = left; frameWidth = width;
+        View old = view; view = null; kind = Rules.Kind.ALLOW; look = ""; pre = false;
+        if (old != null) drop(old);
+        strip(0, 0, false); floor(null, null);
+    }
+    private int wide() { return frameWidth > 0 ? frameWidth : WindowManager.LayoutParams.MATCH_PARENT; }
+
     Shield(AccessibilityService s, Host h) {
         svc = s; host = h;
         wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE);
@@ -101,8 +113,8 @@ final class Shield {
         floorAt = at;
         final Lock v = new Lock(svc, "", false);
         v.isFloor = true;
-        if (hole != null) v.hole = new RectF(hole[0], hole[1] - band[0], hole[2], hole[3] - band[0]);
-        v.own = params(WindowManager.LayoutParams.MATCH_PARENT, band[1] - band[0], 0, band[0]);
+        if (hole != null) v.hole = new RectF(hole[0] - frameLeft, hole[1] - band[0], hole[2] - frameLeft, hole[3] - band[0]);
+        v.own = params(wide(), band[1] - band[0], frameLeft, band[0]);
         try { wm.addView(v, v.own); floor = v; } catch (RuntimeException e) { return; }
         v.post(new Runnable() { @Override public void run() {
             if (floor != v) return;
@@ -164,7 +176,7 @@ final class Shield {
     void cancelTouch() {
         if (!(view instanceof Lock)) return;
         final Lock v = (Lock) view;
-        final float gx = 24 * dp, gy = wantTop + wantHeight / 2f;
+        final float gx = frameLeft + 24 * dp, gy = wantTop + wantHeight / 2f;
         v.ghostX = gx; v.ghostY = gy; v.ghostUntil = SystemClock.uptimeMillis() + 400;
         v.post(new Runnable() { @Override public void run() {
             v.postDelayed(new Runnable() { @Override public void run() { if (view == v) host.touch(gx, gy, gx, gy, 20); } }, 40);
@@ -186,7 +198,7 @@ final class Shield {
         stripTop = top; stripBottom = bottom;
         final Lock v = new Lock(svc, "No scrolling here", true);
         v.rowMoves = rowMoves;
-        v.own = params(WindowManager.LayoutParams.MATCH_PARENT, bottom - top, 0, top);
+        v.own = params(wide(), bottom - top, frameLeft, top);
         try { wm.addView(v, v.own); strip = v; } catch (RuntimeException e) { return; }
         final int want0 = top;
         v.post(new Runnable() { @Override public void run() {
@@ -275,7 +287,7 @@ final class Shield {
         curtain = title.isEmpty(); faded = false;
         kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
-        lp = params(WindowManager.LayoutParams.MATCH_PARENT, height, 0, top);
+        lp = params(wide(), height, frameLeft, top);
         if (view instanceof Lock) ((Lock) view).own = lp;
         // Ease in. A hard cut to a dark screen feels like a jumpscare.
         if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(title.isEmpty() ? 120 : 220).start(); }
@@ -295,7 +307,6 @@ final class Shield {
 
     private void update() { try { if (view != null) wm.updateViewLayout(view, lp); } catch (RuntimeException ignored) { } }
 
-    /** Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath. */
     /** X skips with a double tap and then single taps. After the first one, let the next ones reach it directly. */
     boolean loose;
     private static final int LOOSE = 480;
@@ -305,17 +316,22 @@ final class Shield {
         if (!loose || !(view instanceof Lock)) return;
         Lock v = (Lock) view;
         if ((v.own.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0) return;
+        if (SystemClock.uptimeMillis() - v.asideAt > 4000) return;   // Long enough. Nobody skips for that long.
         v.removeCallbacks(v.back); v.postDelayed(v.back, LOOSE);
     }
 
+    private static final int ASIDE = 60;
+
+    /** Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath. */
     private void pass(final Lock v, final float x, final float y, final float toX, final float toY, final long ms) {
         v.own.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { return; }
-        ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, 60);
+        try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { v.own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; return; }
+        v.asideAt = SystemClock.uptimeMillis();
+        ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, ASIDE);
         v.removeCallbacks(v.back);
         // Once the finger is down below, Android keeps that touch there, so the lock can return before it lifts.
         v.sentX = x; v.sentY = y; v.sentAt = SystemClock.uptimeMillis();
-        v.postDelayed(v.back, loose ? LOOSE : 60 + 90);
+        v.postDelayed(v.back, loose ? LOOSE : ASIDE + 90);
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -387,7 +403,7 @@ final class Shield {
         private boolean sideways;
         boolean rowMoves, ghost, isFloor;
         RectF hole;
-        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000;
+        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000, asideAt;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
             own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;

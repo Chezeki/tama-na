@@ -112,6 +112,8 @@ public final class Rules {
         public String xOwner = "";
         /** Browsers only: the address on screen, and the bottom edge of the address bar. */
         public String url = "";
+        /** Where the window starts when the app doesn't fill the phone: split screen or a pop-up. */
+        public int x, y;
         /** YouTube only: we already saw a normal YouTube page, so Back leads somewhere sensible. */
         public boolean canGoBack;
         /** Instagram only: we already tried to bring the stories row back and it did not come. */
@@ -132,6 +134,8 @@ public final class Rules {
         public int top, bottom;
         /** Tab to press to get out of here. */
         public Node jump;
+        /** Chats only: something as big as a shared reel is on screen, so a tap might open one. */
+        public boolean media = true;
         /** The name to remember for the next look at this X video. */
         public String owner;
         /** Press Back to get out, when there is no tab. */
@@ -271,7 +275,7 @@ public final class Rules {
         if (selected("clips_tab") && b("instagram_reels")) return leave("Reels tab", 0, navTop, first(inbox, id("feed_tab")), inbox);
 
         if (any("direct_thread_header", "direct_thread_list", "row_thread_composer_container",
-                "row_thread_composer_edittext", "message_composer_bar")) return allow("chat");
+                "row_thread_composer_edittext", "message_composer_bar")) { Decision d = allow("chat"); d.media = media(); return d; }
         if (any("direct_inbox_action_bar", "inbox_refreshable_thread_list_recyclerview") || selected("direct_tab"))
             return allow("messages");
         Node back = id("action_bar_button_back");
@@ -579,9 +583,13 @@ public final class Rules {
 
     // ---------------------------------------------------------------- phone browsers
 
-    private Decision browser() {
+    /** How much of a web page the rules need: 0 nothing, the address says it all. 1 just where the page sits. 2 what is on it. */
+    public static int pageNeeded(Screen s) { return new Rules(s).web()[0]; }
+
+    /** {how much of the page is needed, is it a feed, is it one video}, going by the address alone. */
+    private int[] web() {
         String site = siteFor(s.url), p = split(s.url)[1];
-        if (site == null) return allow("other site");
+        if (site == null) return new int[]{0, 0, 0};
         boolean feed = false, single = false, unsure = p.isEmpty();
         if (site.equals(YT)) {
             feed = p.equals("/shorts") || p.startsWith("/shorts/");
@@ -602,8 +610,14 @@ public final class Rules {
             single = p.startsWith("/reel/") && b("facebook");
             unsure = unsure && b("facebook_feed");
         }
+        return new int[]{unsure ? 2 : feed || single ? 1 : 0, feed ? 1 : 0, single ? 1 : 0};
+    }
+
+    private Decision browser() {
+        if (siteFor(s.url) == null) return allow("other site");
+        int[] w = web();
         // Some browsers show only "instagram.com". Look for feed buttons so sign-in pages are left alone.
-        if (unsure) feed = looksLikeFeed();
+        boolean feed = w[0] == 2 ? looksLikeFeed() : w[1] == 1, single = w[2] == 1;
         int top = s.barBottom > 0 && s.barBottom < s.h / 2 ? s.barBottom : s.h * 4 / 100, bottom = s.h * 93 / 100;
         for (Node n : s.nodes)
             if (n.cls.endsWith("WebView") && onScreen(n) && n.h() > s.h * 0.4) { top = Math.max(top, n.t); bottom = Math.min(s.h, n.b); break; }
@@ -653,7 +667,21 @@ public final class Rules {
         return false;
     }
 
-    /** A match that fills most of the screen, so thumbnails and mini players don't count. */
+    /** Anything as big as a shared reel or post? A chat with only words can't open one. */
+    private boolean media() {
+        for (Node n : s.nodes) if (onScreen(n) && n.w() >= s.w * 0.3 && n.h() >= s.h * 0.13 && n.h() <= s.h * 0.55 && !n.scrollable) return true;
+        return false;
+    }
+
+    /** Move an answer from inside a small window to where that window is on the phone. */
+    public static void place(Decision d, int x, int y) {
+        if (x == 0 && y == 0) return;
+        d.top += y; d.bottom += y; if (d.stripTop > 0) d.stripTop += y;
+        if (d.floor != null) { d.floor[0] += y; d.floor[1] += y; }
+        for (int[] r : new int[][]{d.hole, d.guard}) if (r != null) { r[0] += x; r[1] += y; r[2] += x; r[3] += y; }
+        if (d.here != null) { d.here[0] += x; d.here[1] += x; }
+    }
+
     /** A grid of pictures or videos, two or three side by side, whatever Instagram calls them this month. Gives its top, or 0. */
     private int wall() {
         int top = s.h;
@@ -665,6 +693,7 @@ public final class Rules {
         return columns.size() >= 2 && tiles.size() >= 3 ? top : 0;
     }
 
+    /** A match that fills most of the screen, so thumbnails and mini players don't count. */
     private Node tall(String... names) {
         for (String name : names)
             for (Node n : s.nodes)
