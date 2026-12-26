@@ -29,11 +29,11 @@ jobs:
         run: android/bench/build.sh
       - name: Start the phone
         run: |
-          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $HOME/avd
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "emulator" "platform-tools" "system-images;android-${{ matrix.api }};default;x86_64" > /dev/null
           echo no | avdmanager create avd -n p -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 --force
-          printf 'hw.keyboard=yes\nhw.ramSize=3072\nhw.cpu.ncore=4\n' >> ~/.android/avd/p.avd/config.ini
+          printf 'hw.keyboard=yes\nhw.ramSize=3072\nhw.cpu.ncore=4\n' >> $HOME/avd/p.avd/config.ini
           nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.txt 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb root; sleep 3; adb wait-for-device
