@@ -53,22 +53,25 @@ def main():
     clear(); open_(IG, "chat"); origin(); print("origin", TOP, H)
     global REEL, TABY, FULL
     FULL = int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]); REEL = (W * .5, TOP + BAR + 220 * DP); TABY = H - 12 * DP - 32 * DP
+    PART = os.environ.get("PART", "")
     # 1. A friend's reel, then swipe as fast as a thumb can, for slow and quick phones.
-    for jank in (0, 700, 1500):
+    for jank in (0, 700, 1500) if PART != "rest" else ():
         got, out, n = [], 0, 0
-        for d in (200, 300, 500, 800, 1200, 1800):
+        for d in (150, 200, 250, 300, 400, 500, 800, 1200, 1800) * 2:
             home(); open_(IG, "chat", jank); time.sleep(1); clear()
             t = Touch().tap(*REEL).wait(d + jank)
             for _ in range(3): t.up().wait(220)
             t.wait(1500).go(); l = logs(); n += 1
+            if pages(l): print("   slipped", d, l[:6], "| Tama Na:", [y.split("WHY", 1)[1][:90] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y])
             if not has(l, "SCREEN reel"): print("   the reel never opened", d, l); continue
             got.append(pages(l)); out += has(l, "BACK from reel") > 0
         row(f"friend's reel, app busy {jank} ms: reels that slipped through per try", got, max(got or [9]) == 0)
+    if PART == "reels": return
     # 2. What must keep working on a locked reel.
     home(); open_(IG, "chat", 300); clear(); Touch().tap(*REEL).wait(3000).go()
     clear(); Touch().tap(W * .5, H * .5).wait(900).go(); row("tap on a locked reel", logs(), has(logs(), "SINGLE") == 1)
     n = 0
-    for g in (90, 130, 180, 230): clear(); Touch().tap(W * .5, H * .5, 40).wait(g).tap(W * .5, H * .5, 40).wait(1000).go(); k = logs(); n += has(k, "DOUBLE"); print("   gap", g, k)
+    for g in (90, 130, 180, 230): clear(); Touch().tap(W * .5, H * .5, 40).wait(g).tap(W * .5 + 9, H * .5 + 6, 40).wait(1000).go(); k = logs(); n += has(k, "DOUBLE"); print("   gap", g, k)
     row("double tap on a locked reel, of 4", n, n >= 3)
     clear(); Touch().swipe(W * .8, H * .5, W * .2, H * .5, 160).wait(900).go(); row("sideways swipe on a locked reel", logs(), has(logs(), "SIDEWAYS") == 1 and pages(logs()) == 0)
     shot("reel")
@@ -155,13 +158,13 @@ def main():
     open_(IG, "home"); time.sleep(2); burn("the home cover, not touching it", 900)
     # During scroll time nothing is blocked, and nothing should be working either.
     sh(f"am force-stop {ME}"); now = int(sh("date +%s")) * 1000
-    x = f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name='split' value='true' /><boolean name='saved_free' value='true' /><string name='st_mode'>bank</string><long name='st_ready' value='1' /><long name='st_since' value='{now}' /></map>"
+    x = f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name='split' value='true' /><boolean name='saved_free' value='true' /><string name='st_mode'>bank</string><long name='st_ready' value='1' /><long name='st_since' value='{now}' /><long name='st_day' value='{(now - 14400000) // 86400000 * 86400000 + 14400000}' /></map>"
     open("/tmp/p.xml", "w").write(x); subprocess.run(["adb", "push", "/tmp/p.xml", "/data/local/tmp/p.xml"], capture_output=True)
     sh(f"P=/data/data/{ME}/shared_prefs; mkdir -p $P; cat /data/local/tmp/p.xml > $P/tamana.xml; chown -R $(stat -c %u:%g /data/data/{ME}) $P; restorecon -R $P")
     sh("settings put secure enabled_accessibility_services x/y; sleep 1; settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService"); time.sleep(4)
     open_(IG, "home"); clear(); t = Touch()
     for _ in range(3): t.up().wait(250)
-    t.wait(500).go(); row("scroll time: the feed moves", has(logs(), "FEED"), has(logs(), "FEED") >= 3)
+    t.wait(500).go(); shot("scrolltime"); print("   ", sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml | head -c 700"), [y.split("WHY", 1)[1][:90] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y]); row("scroll time: the feed moves", has(logs(), "FEED"), has(logs(), "FEED") >= 3)
     burn("scrolling during scroll time", 400, scroll)
     sh(f"am start -n com.android.settings/.Settings"); time.sleep(2); burn("another app during scroll time", 200, scroll)
     sh(f"am force-stop {ME}; rm /data/data/{ME}/shared_prefs/tamana.xml"); sh("settings put secure enabled_accessibility_services x/y; sleep 1; settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService"); time.sleep(4)

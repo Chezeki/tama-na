@@ -7,11 +7,12 @@ RES=/usr/share/android-framework-res/framework-res.apk
 SDK=/usr/lib/android-sdk/platforms/android-23/android.jar
 [ -f "$SDK" ] || SDK=$(dpkg -L libandroid-23-java | grep 'android.*\.jar$' | head -1)
 mkdir -p out/gen out/classes out/test
-javac -nowarn -d out/test src/ph/tamana/app/Rules.java src/ph/tamana/app/ScrollTime.java test/RulesTest.java test/ScrollTimeTest.java
+javac -nowarn -d out/test src/ph/tamana/app/Rules.java src/ph/tamana/app/ScrollTime.java test/*.java
 java -cp out/test RulesTest > out/test.txt || { grep WRONG out/test.txt; tail -1 out/test.txt; exit 1; }
 tail -1 out/test.txt
 java -cp out/test ScrollTimeTest > out/clock.txt || { grep WRONG out/clock.txt; exit 1; }
 tail -1 out/clock.txt
+java -cp out/test FuzzTest
 [ "$1" = test ] && exit 0
 rm -rf out/classes out/raw.apk; mkdir -p out/classes
 aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -A assets -I "$RES" -F out/raw.apk

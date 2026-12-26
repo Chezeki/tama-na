@@ -184,7 +184,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
     }
 
-    private static final long TAP = 200, SURE = 600, PRE = 2600;
+    private static final long TAP = 120, SURE = 600, PRE = 2600;
     private volatile long preTouch;   // The touch we locked for without asking, or 0.
 
     private boolean tapCouldOpenVideo(String app) {

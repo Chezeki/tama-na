@@ -14,4 +14,7 @@ for pkg in com.instagram.android com.twitter.android; do
   (cd out && aapt add raw.apk classes.dex > /dev/null); zipalign -f 4 out/raw.apk out/al.apk
   apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --out out/$pkg.apk out/al.apk
 done
-../build.sh | tail -3; cp ../out/TamaNa.apk out/tamana.apk; ls out/*.apk
+# A copy that also writes its own notes to the log, so a leak can be explained.
+rm -rf out/app; mkdir -p out/app; cp -r ../src ../assets ../res ../test ../AndroidManifest.xml ../build.sh out/app/
+sed -i 's|    private void note(String what) {|&\n        android.util.Log.i("WHY", SystemClock.uptimeMillis() - lastTouch + " ms after touch, on " + place + ": " + what);|' out/app/src/ph/tamana/app/GuardService.java
+out/app/build.sh | tail -3; cp out/app/out/TamaNa.apk out/tamana.apk; ls out/*.apk

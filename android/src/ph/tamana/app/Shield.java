@@ -320,22 +320,18 @@ final class Shield {
         v.removeCallbacks(v.back); v.postDelayed(v.back, LOOSE);
     }
 
-    private static final int SOON = 24, LATER = 70;
+    private static final int ASIDE = 60;
 
-    /**
-     * Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath.
-     * Usually one frame is enough. When it isn't, the tap lands back on us, and we send it again a little later.
-     */
-    private void pass(final Lock v, final float x, final float y, final float toX, final float toY, final long ms, final int wait) {
+    /** Step aside for a moment so a real tap (pause, like, reply) reaches the app underneath. */
+    private void pass(final Lock v, final float x, final float y, final float toX, final float toY, final long ms) {
         v.own.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(v, v.own); } catch (RuntimeException e) { v.own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; return; }
-        v.again = wait >= LATER ? null : new Runnable() { @Override public void run() { pass(v, x, y, toX, toY, ms, LATER); } };
         v.asideAt = SystemClock.uptimeMillis();
-        ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, wait);
+        ui.postDelayed(new Runnable() { @Override public void run() { host.touch(x, y, toX, toY, ms); } }, ASIDE);
         v.removeCallbacks(v.back);
         // Once the finger is down below, Android keeps that touch there, so the lock can return before it lifts.
         v.sentX = x; v.sentY = y; v.sentAt = SystemClock.uptimeMillis();
-        v.postDelayed(v.back, loose ? LOOSE : wait + 90);
+        v.postDelayed(v.back, loose ? LOOSE : ASIDE + 90);
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -407,7 +403,7 @@ final class Shield {
         private boolean sideways;
         boolean rowMoves, ghost, isFloor;
         RectF hole;
-        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000, asideAt; Runnable again;
+        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000, asideAt;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
             own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -424,14 +420,9 @@ final class Shield {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
-                // Only taps we sent ourselves count: they carry device 0, a real finger never does.
-                ghost = e.getDeviceId() == 0 && SystemClock.uptimeMillis() < ghostUntil && Math.abs(e.getRawX() - ghostX) < 4 && Math.abs(e.getRawY() - ghostY) < 4;
-            // Our own tap came back up because the phone was slow. Try once more, but never round and round.
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getDeviceId() == 0 && SystemClock.uptimeMillis() - sentAt < 400 && Math.abs(e.getRawX() - sentX) < 1.5f && Math.abs(e.getRawY() - sentY) < 1.5f) {
-                ghost = true;
-                Runnable r = again; again = null;
-                if (r != null) { removeCallbacks(back); post(r); }
-            }
+                ghost = SystemClock.uptimeMillis() < ghostUntil && Math.abs(e.getRawX() - ghostX) < 4 && Math.abs(e.getRawY() - ghostY) < 4;
+            // Our own tap came back up because the phone was slow. Drop it, or it would go round and round.
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && SystemClock.uptimeMillis() - sentAt < 400 && Math.abs(e.getRawX() - sentX) < 1.5f && Math.abs(e.getRawY() - sentY) < 1.5f) ghost = true;
             if (ghost) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -455,9 +446,9 @@ final class Shield {
                     if (!moved) {
                         if (isFloor && host.floorTap(x, y)) break;
                         if (this == strip) host.stripTap();
-                        pass(this, x, y, x, y, ms, SOON);
+                        pass(this, x, y, x, y, ms);
                     }
-                    else if (across && !rowMoves) pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)), SOON);
+                    else if (across && !rowMoves) pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)));
                     break;
                 default: break;
             }
