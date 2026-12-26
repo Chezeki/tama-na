@@ -32,3 +32,5 @@ The website is `docs/index.html`.
 Raise `versionCode` and `versionName` in `android/AndroidManifest.xml`, raise `version` in `pc/manifest.json`, add a section to `CHANGELOG.md`, and push to `main`. GitHub tests, signs and publishes it.
 
 The font is Bricolage Grotesque, under the SIL Open Font License (`brand/FONT-LICENSE.txt`).
+
+BISCT. CO., founded by Chezeki

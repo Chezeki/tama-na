@@ -13,7 +13,7 @@ public class FuzzTest {
     static final String[] URLS = {"", "instagram.com", "instagram.com/reels", "tiktok.com/foryou", "youtube.com/shorts/x", "youtube.com/watch?v=1", "x.com/home", "facebook.com/reel/1", "https://", "////", "a b", "instagram.com/%%%"};
 
     public static void main(String[] a) {
-        Random r = new Random(11); int n = 60000, shown = 0;
+        Random r = new Random(11); int n = 60000, shown = 0, skipped = 0;
         for (int i = 0; i < n; i++) {
             Screen s = new Screen(); s.app = APPS[r.nextInt(6)];
             int[][] sizes = {{1080, 2340}, {1440, 3120}, {2340, 1080}, {1080, 1100}, {720, 900}}; int[] z = sizes[r.nextInt(5)]; s.w = z[0]; s.h = z[1];
@@ -25,15 +25,22 @@ public class FuzzTest {
                 Node x = new Node(); x.id = IDS[r.nextInt(IDS.length)]; x.desc = WORDS[r.nextInt(WORDS.length)]; x.text = WORDS[r.nextInt(WORDS.length)]; x.cls = CLS[r.nextInt(CLS.length)];
                 x.l = r.nextInt(s.w + 200) - 100; x.t = r.nextInt(s.h + 200) - 100; x.r = x.l + r.nextInt(s.w); x.b = x.t + r.nextInt(s.h); if (r.nextInt(3) == 0) { x.l = 0; x.t = 0; x.r = s.w; x.b = s.h; }
                 x.selected = r.nextInt(4) == 0; x.focused = r.nextInt(6) == 0; x.scrollable = r.nextInt(4) == 0; x.clickable = r.nextBoolean(); x.visible = r.nextInt(5) > 0;
-                if (!s.nodes.isEmpty() && r.nextBoolean()) x.parent = s.nodes.get(r.nextInt(s.nodes.size())); s.nodes.add(x);
+                if (!s.nodes.isEmpty() && r.nextBoolean()) x.parent = s.nodes.get(r.nextInt(s.nodes.size())); if (x.parent != null && x.cls.endsWith("WebView")) x.cls = "";   // Pages never sit inside pages.
+                s.nodes.add(x);
             }
             Decision d; try { d = Rules.decide(s); Rules.knows(s, d); if (s.app.equals("browser")) Rules.pageNeeded(s); } catch (RuntimeException e) { throw new IllegalStateException("screen " + i + " of " + s.app, e); }
+            if (s.app.equals("browser") && Rules.pageNeeded(s) < 2) {   // The app skips reading these pages. That must never change the answer.
+                int need = Rules.pageNeeded(s); List<Node> all = s.nodes, kept = new ArrayList<>();
+                for (Node x : all) { boolean in = false; for (Node q = x.parent; q != null; q = q.parent) in |= q.cls.endsWith("WebView"); if (need == 1 && !in) kept.add(x); }
+                s.nodes = kept; Decision e = Rules.decide(s); s.nodes = all; skipped++;
+                if (e.kind != d.kind || e.top != d.top || e.bottom != d.bottom) fail("page " + s.url + " needs more than " + need + ": " + d.kind + " " + d.top + ".." + d.bottom + " became " + e.kind + " " + e.top + ".." + e.bottom);
+            }
             if (d.kind == Kind.ALLOW) continue; shown++;
             if (d.bottom <= d.top || d.bottom > s.h || d.top < -100) fail("screen " + i + " " + s.app + " " + d.why + " covers " + d.top + ".." + d.bottom + " of " + s.h);
             if (d.stripTop > 0 && d.stripTop >= d.top) fail("screen " + i + " strip below its cover: " + d.why);
             int t = d.top, b = d.bottom; Rules.place(d, 30, 400); if (d.top != t + 400 || d.bottom != b + 400) fail("placing a small window");
         }
-        System.out.println(n + " nonsense screens, " + shown + " shielded, nothing broke");
+        System.out.println(n + " nonsense screens, " + shown + " shielded, " + skipped + " web pages judged by address alone, nothing broke");
 
         // Whatever someone does with the buttons, a day never gives more than its hour, plus one for each code.
         TimeZone z = TimeZone.getTimeZone("GMT+8"); long day0 = 1798056000000L;   // 4 AM
