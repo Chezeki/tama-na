@@ -48,4 +48,7 @@ jobs:
           python3 drive.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots-${{ matrix.api }}, path: android/bench/out/*.png, if-no-files-found: ignore }
+        with:
+          name: shots-${{ matrix.api }}
+          path: android/bench/out/*.png
+          if-no-files-found: ignore
