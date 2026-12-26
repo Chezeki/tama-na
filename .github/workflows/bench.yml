@@ -1,0 +1,51 @@
+name: Try it on a phone
+
+# Runs Tama Na against stand-in apps on a virtual phone, with real touches. Never releases anything and has no secrets.
+on:
+  push:
+    branches: [bench]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends aapt apksigner dalvik-exchange zipalign libandroid-23-java android-sdk-platform-23 android-framework-res
+      - name: Build
+        run: android/bench/build.sh
+      - name: Start the phone
+        run: |
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "emulator" "platform-tools" "system-images;android-${{ matrix.api }};default;x86_64" > /dev/null
+          echo no | avdmanager create avd -n p -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 --force
+          printf 'hw.keyboard=yes\nhw.ramSize=3072\nhw.cpu.ncore=4\n' >> ~/.android/avd/p.avd/config.ini
+          nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.txt 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb root; sleep 3; adb wait-for-device
+      - name: Use it
+        working-directory: android/bench
+        run: |
+          adb shell settings put global window_animation_scale 1; adb shell svc power stayon true; adb shell input keyevent 82
+          adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+          for a in com.instagram.android com.twitter.android tamana; do adb install -r -g out/$a.apk; done
+          adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
+          adb shell settings put secure accessibility_enabled 1; sleep 4
+          python3 drive.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-${{ matrix.api }}, path: android/bench/out/*.png, if-no-files-found: ignore }
