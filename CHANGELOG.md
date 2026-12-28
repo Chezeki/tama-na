@@ -1,5 +1,16 @@
 # Changes
 
+## 2.3.1
+
+- Fixed a way around it: in split screen, you could tap the other half, go back to the feed and scroll
+- Changing time zones no longer gives you a second hour of scroll time, takes away an hour you earned, or cuts off one that's running
+- Letters no longer go missing if you type fast right after tapping the message box
+- First taps on a story work better on slow phones
+- Tama Na opens with a short message instead of crashing when Android's web viewer is off or updating
+- More of TikTok's website is covered, like the Filipino pages
+- X: holding for speed works on open foldables
+- The PC version works the same as 1.5
+
 ## 2.3
 
 A deep check of everything, this time with real swipes on a test phone.
