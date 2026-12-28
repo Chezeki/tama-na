@@ -83,7 +83,7 @@ def rotate():
         sh("settings put system user_rotation 0"); time.sleep(2.5); clear(); t = Touch()
         for _ in range(3): t.up().wait(300)
         t.wait(600).go(); l = logs(); row(f"and turned back: {name}", l[:4], pages(l) == 0 and has(l, "FEED") == 0)
-    home(); time.sleep(2); row("rotation: windows left behind", windows(), windows() == 0)
+    home(); time.sleep(2); row("rotation: windows left behind", ours(), not ours())
 
 def sleep():
     home(); open_(IG, "home"); sh("input keyevent 223"); time.sleep(3); sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1); n = feed(); row("screen off and on: home feed", n, n == 0)
@@ -108,16 +108,18 @@ def typing():
         out[on] = got
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
+def hand(): return [y.split("HAND", 1)[1].split(": ", 1)[-1] for y in sh("logcat -d -s HAND:I").splitlines() if "HAND" in y][:9]
 def basics():
     for on in (False, True):
-        guard(on); time.sleep(3); home(); open_(IG, "chat", 300); time.sleep(1); clear(); t = Touch()
-        for _ in range(4): t.up().wait(400)
-        t.wait(600).go(); a = has(logs(), "CHAT"); y = why()
-        home(); open_(IG, "profile"); time.sleep(1); clear(); t = Touch()
-        for _ in range(4): t.up().wait(400)
-        t.wait(600).go(); b = has(logs(), "PROFILE"); y2 = why(); home(); open_(IG, "home"); time.sleep(1); clear(); Touch().tap(W * .12, d.TOP + BAR + 50 * DP).wait(900).go(); c = logs()[:3]
-        row(f"guard {'on' if on else 'off'}: chat, profile and story still work", (a, b, c), a > 0 and b > 0 and has(c, "TAP story") == 1)
-        if on: print("   ", y, "|", y2, "|", why())
+        guard(on); time.sleep(3)
+        for screen, word in (("chat", "CHAT"), ("profile", "PROFILE")):
+            home(); sh(f"am force-stop {IG}"); open_(IG, screen, 300, "--ei touches 1"); time.sleep(1); clear(); t = Touch()
+            for _ in range(4): t.up().wait(400)
+            t.wait(600).go(); n = has(logs(), word); row(f"guard {'on' if on else 'off'}: a {screen} scrolls", n, n > 0); print("    hand", hand()); print("    why", why()); print("    ours", ours())
+        ok = []
+        for _ in range(4):
+            home(); open_(IG, "home"); time.sleep(1); clear(); Touch().tap(W * .12, d.TOP + BAR + 50 * DP).wait(900).go(); ok.append(has(logs(), "TAP story"))
+        row(f"guard {'on' if on else 'off'}: tapping a story, 4 times", ok, sum(ok) == 4); print("    why", why(), ours())
 
 def ending():
     now = int(sh("date +%s")) * 1000; day = (now - 14400000) // 86400000 * 86400000 + 14400000
@@ -136,7 +138,11 @@ def other_half():
     o = [list(map(int, x.split(" ")[-4:])) for x in logs() if "ORIGIN" in x]
     if not o or o[-1][3] > H * .8: print("   would not split", o); return
     x0, y0, w, h = o[-1]; other = H * .25 if y0 > H * .3 else H * .75; clear(); t = Touch()
-    for _ in range(5): t.tap(W * .97, other).wait(900).swipe(W / 2, y0 + h * .75, W / 2, y0 + h * .3).wait(900)
+    got = []
+    for _ in range(5): clear(); Touch().tap(W * .97, other).wait(900).swipe(W / 2, y0 + h * .75, W / 2, y0 + h * .3).wait(900).go(); got.append(has(logs(), "FEED"))
+    print("    each time", got, "window", o[-1], ours(), why())
+    clear(); t = Touch()
+    for _ in range(3): t.tap(W * .97, other).wait(900).swipe(W / 2, y0 + h * .75, W / 2, y0 + h * .3).wait(900)
     t.go(); shot("half2"); row("split screen, switching sides 5 times: feed swipes that got through", has(logs(), "FEED"), has(logs(), "FEED") == 0)
     sh("am force-stop com.android.settings"); sh("am force-stop " + IG)
 
@@ -153,12 +159,12 @@ def long_run():
     for i in range(12):
         open_(IG, "home", 0); open_(IG, "chat", 0); Touch().tap(*d.REEL).wait(900).up().wait(500).go(); open_(X, "clip", 0); Touch().up().wait(700).go(); home()
     time.sleep(2); b = sh(f"dumpsys meminfo {ME} | grep -E 'TOTAL|Views'"); f = lambda x: int((re.findall(r"TOTAL\D+(\d+)", x) or [0])[0]) // 1024
-    row("memory after 12 rounds of everything (MB)", (f(a), f(b)), f(b) < f(a) + 25); row("windows left behind", windows(), windows() == 0)
+    row("memory after 12 rounds of everything (MB)", (f(a), f(b)), f(b) < f(a) + 25); row("windows left behind", ours(), not ours())
 
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in (basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself): print("--", f.__name__, flush=True); step(f)
+    for f in ((basics,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()

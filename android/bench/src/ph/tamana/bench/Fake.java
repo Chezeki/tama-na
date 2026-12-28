@@ -24,6 +24,12 @@ public class Fake extends Activity {
     void size() { android.graphics.Point p = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getSize(p); W = p.x; H = p.y; View c = findViewById(android.R.id.content); if (c != null && c.getHeight() > 0) { W = c.getWidth(); H = c.getHeight(); } dp = getResources().getDisplayMetrics().density; }
     void show(Intent i) { jank = i.getIntExtra("jank", 700); controls = i.getIntExtra("bare", 0) == 0; String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
 
+    long moves; @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked(); if (a == 0) moves = 0; if (a == 2) moves++; boolean r = super.dispatchTouchEvent(e);
+        if (a != 2 && getIntent().getIntExtra("touches", 0) == 1) Log.i("HAND", (a == 0 ? "down" : a == 1 ? "up" : a == 3 ? "CANCEL" : "" + a) + " moves " + moves + " y " + (int) e.getRawY() + " after " + (e.getEventTime() - e.getDownTime()));
+        return r;
+    }
+
     int id(String n) { return getResources().getIdentifier(n, "id", getPackageName()); }
     <T extends View> T put(ViewGroup in, T v, String id, int l, int t, int w, int h) {
         if (id != null) v.setId(id(id));
