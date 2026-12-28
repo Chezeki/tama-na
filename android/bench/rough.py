@@ -109,6 +109,17 @@ def typing():
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
 def hand(): return [y.split("HAND", 1)[1].split(": ", 1)[-1] for y in sh("logcat -d -s HAND:I").splitlines() if "HAND" in y][:9]
+def again():
+    """The same app left open the whole time, page after page."""
+    for on in (False, True):
+        guard(on); time.sleep(3); home(); sh(f"am force-stop {IG}"); got = []
+        for k, (screen, word) in enumerate([("chat", "CHAT"), ("profile", "PROFILE")] * 4):
+            home(); open_(IG, screen, 300, "--ei touches 1"); time.sleep(1); clear(); t = Touch()
+            for _ in range(4): t.up().wait(400)
+            t.wait(600).go(); n = has(logs(), word); got.append(n)
+            if n < 9: print("    round", k, screen, n, "hand", hand(), "why", why(), "ours", ours(), "raw", len(sh("logcat -d").splitlines()), [x[-90:] for x in sh("logcat -d").splitlines() if "chatty" in x or "Dropp" in x or "Dropping" in x][:4])
+        row(f"guard {'on' if on else 'off'}: page after page in one sitting", got, min(got) > 8)
+
 def basics():
     for on in (False, True):
         guard(on); time.sleep(3)
@@ -118,7 +129,7 @@ def basics():
             t.wait(600).go(); n = has(logs(), word); row(f"guard {'on' if on else 'off'}: a {screen} scrolls", n, n > 0); print("    hand", hand()); print("    why", why()); print("    ours", ours())
         ok = []
         for _ in range(4):
-            home(); open_(IG, "home"); time.sleep(1); clear(); Touch().tap(W * .12, d.TOP + BAR + 50 * DP).wait(900).go(); ok.append(has(logs(), "TAP story"))
+            home(); open_(IG, "home"); time.sleep(1); o = [x.split(" ")[-3] for x in logs() if "ORIGIN" in x]; clear(); Touch().tap(W * .12, int((o or [d.TOP])[-1]) + BAR + 50 * DP).wait(900).go(); ok.append(has(logs(), "TAP story"))
         row(f"guard {'on' if on else 'off'}: tapping a story, 4 times", ok, sum(ok) == 4); print("    why", why(), ours())
 
 def ending():
@@ -164,7 +175,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((basics,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((again, basics) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()

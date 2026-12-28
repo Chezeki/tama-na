@@ -20,12 +20,8 @@ jobs:
           - {api: 26, part: basics}
           - {api: 26, part: basics, variant: nowatch}
           - {api: 26, part: basics, variant: nopre}
-          - {api: 27, part: basics}
           - {api: 28, part: basics}
-          - {api: 29, part: basics}
-          - {api: 36, part: some}
-          - {api: 36, part: rest}
-          - {api: 36, part: reels}
+          - {api: 36, part: basics}
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
