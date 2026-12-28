@@ -17,11 +17,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 26, part: basics}
-          - {api: 26, part: basics, variant: nowatch}
-          - {api: 26, part: basics, variant: nopre}
-          - {api: 28, part: basics}
-          - {api: 36, part: basics}
+          - {api: 36, part: basics, code: old}
+          - {api: 34, part: basics, code: old}
+          - {api: 36, part: rough}
+          - {api: 34, part: rough}
+          - {api: 30, part: rough}
+          - {api: 26, part: rough}
+          - {api: 34, part: rest}
+          - {api: 36, part: rest}
+          - {api: 34, part: reels}
+          - {api: 36, part: reels}
     steps:
       - uses: actions/checkout@v4
       - name: Install tools

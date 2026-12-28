@@ -109,6 +109,14 @@ def typing():
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
 def hand(): return [y.split("HAND", 1)[1].split(": ", 1)[-1] for y in sh("logcat -d -s HAND:I").splitlines() if "HAND" in y][:9]
+def taps():
+    guard(); time.sleep(3); home(); open_(IG, "chat", 300); Touch().tap(*d.REEL).wait(2500).go(); clear(); t = Touch()
+    for i in range(30): t.tap(W * (.3 + .013 * i), H * (.3 + .01 * i), 50).wait(700)
+    t.wait(900).go(); n = has(logs(), "SINGLE"); row("30 single taps on a locked reel: arrived", (n, has(logs(), "DOUBLE"), has(logs(), "CANCEL")), 29 <= n <= 30)
+    got = 0
+    for i in range(12): home(); open_(IG, "home"); time.sleep(1); o = [x.split(" ")[-3] for x in logs() if "ORIGIN" in x]; clear(); Touch().tap(W * .12, int((o or [d.TOP])[-1]) + BAR + 50 * DP).wait(1200).go(); got += has(logs(), "TAP story")
+    row("a story opens on the first tap, 12 tries", got, got == 12)
+
 def again():
     """The same app left open the whole time, page after page."""
     for on in (False, True):
@@ -175,7 +183,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((again, basics) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()

@@ -403,7 +403,7 @@ final class Shield {
         private boolean sideways;
         boolean rowMoves, ghost, isFloor;
         RectF hole;
-        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000, asideAt;
+        float ghostX, ghostY, sentX, sentY; long ghostUntil, sentAt = -10000, asideAt; boolean retry;
         WindowManager.LayoutParams own;
         final Runnable back = new Runnable() { @Override public void run() {
             own.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -421,8 +421,11 @@ final class Shield {
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
                 ghost = SystemClock.uptimeMillis() < ghostUntil && Math.abs(e.getRawX() - ghostX) < 4 && Math.abs(e.getRawY() - ghostY) < 4;
-            // Our own tap came back up because the phone was slow. Drop it, or it would go round and round.
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && SystemClock.uptimeMillis() - sentAt < 400 && Math.abs(e.getRawX() - sentX) < 1.5f && Math.abs(e.getRawY() - sentY) < 1.5f) ghost = true;
+            // Our own tap came back up because the phone was slow to let it through. Send it once more, never round and round.
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && SystemClock.uptimeMillis() - sentAt < 400 && Math.abs(e.getRawX() - sentX) < 1.5f && Math.abs(e.getRawY() - sentY) < 1.5f) {
+                ghost = true;
+                if (retry) { retry = false; pass(this, sentX, sentY, sentX, sentY, 30); }
+            }
             if (ghost) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -446,9 +449,10 @@ final class Shield {
                     if (!moved) {
                         if (isFloor && host.floorTap(x, y)) break;
                         if (this == strip) host.stripTap();
+                        retry = true;
                         pass(this, x, y, x, y, ms);
                     }
-                    else if (across && !rowMoves) pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms)));
+                    else if (across && !rowMoves) { retry = false; pass(this, x, y, e.getRawX(), y, Math.max(80, Math.min(400, ms))); }
                     break;
                 default: break;
             }
