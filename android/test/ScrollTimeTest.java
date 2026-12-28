@@ -9,7 +9,20 @@ public class ScrollTimeTest {
     static long min(long ms) { return ms / 60000; }
     static ScrollTime make(String mode, int at) { ScrollTime s = new ScrollTime(Z); s.choose(mode, at, t(20, 12, 0)); return s; }
 
+    /** The same numbers read back on a phone that is now in another time zone. */
+    static ScrollTime fly(ScrollTime a, String zone) {
+        ScrollTime s = new ScrollTime(TimeZone.getTimeZone(zone)); s.mode = a.mode; s.at = a.at; s.ready = a.ready; s.day = a.day; s.used = a.used; s.extra = a.extra; s.since = a.since; s.lastCode = a.lastCode; return s;
+    }
+
     public static void main(String[] a) {
+        for (String zone : new String[]{"GMT+9", "GMT+7", "GMT+3", "GMT", "GMT-8", "GMT+13"}) {
+            ScrollTime s = make("bank", 0); s.start(t(23, 12, 0)); s.openUntil(t(23, 13, 0)); s = fly(s, zone);
+            is("landing in " + zone + " gives no second hour", min(s.left(t(23, 18, 0))), 0);
+            is("and flying home doesn't either", min(fly(s, "GMT+8").left(t(23, 22, 0))), 0);
+            is("but there is a new one by the day after", min(fly(s, "GMT+8").left(t(25, 12, 0))), 60);
+            s = make("bank", 0); s.start(t(23, 12, 0)); s = fly(s, zone); is("time that is running keeps running in " + zone, s.openUntil(t(23, 12, 30)), t(23, 13, 0));
+            s = new ScrollTime(Z); s.redeem("K", ScrollTime.code("K", "2026-12-23"), t(23, 15, 0)); is("an earned hour survives the trip to " + zone, min(fly(s, zone).left(t(23, 18, 0))), 60);
+        }
         ScrollTime s = new ScrollTime(Z);
         is("off: never open", s.openUntil(t(23, 21, 30)), 0); is("off: can't start", s.start(t(23, 21, 30)), false);
 

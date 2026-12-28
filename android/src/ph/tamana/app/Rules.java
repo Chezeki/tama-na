@@ -71,7 +71,7 @@ public final class Rules {
         String u = url == null ? "" : url.trim().replaceFirst("^https?://", "").replaceFirst("[?#].*$", "");
         if (u.indexOf(' ') >= 0) return new String[]{"", ""};
         int cut = u.indexOf('/');
-        String host = (cut < 0 ? u : u.substring(0, cut)).toLowerCase(Locale.ROOT).replaceFirst("^(www|m|web|mbasic|mobile)\\.", "");
+        String host = (cut < 0 ? u : u.substring(0, cut)).toLowerCase(Locale.ROOT).replaceFirst("^(www|m|web|mbasic|mobile|touch)\\.", "");
         String path = cut < 0 ? "" : u.substring(cut).replaceFirst("/+$", "");
         return new String[]{host, path};
     }
@@ -531,7 +531,7 @@ public final class Rules {
         Node bar = null;
         for (Node n : s.nodes) if (onScreen(n) && n.cls.endsWith("SeekBar") && n.w() > s.w * 0.5 && n.t > s.h * 0.6) bar = n;
         Node film = null;
-        for (Node n : s.nodes) if (n.id.contains("ImmersiveVideo") && onScreen(n) && n.w() > s.w * 0.9 && n.h() > s.h * 0.75) film = n;
+        for (Node n : s.nodes) if (n.id.contains("ImmersiveVideo") && onScreen(n) && n.w() > s.w * 0.9 && n.h() > s.h * 0.6) film = n;   // Open foldables are short and wide.
         String name = null; boolean same = false; int names = 0;
         if (bar != null && film != null) for (Node n : s.nodes) {
             String v = n.text.trim();
@@ -599,7 +599,7 @@ public final class Rules {
             single = p.matches("(/[\\w.]+)?/reel/.+") && b("instagram_reels");
             unsure = unsure && b("instagram_feed");
         } else if (site.equals(TT)) {
-            feed = p.matches("(/[a-z]{2}(-[A-Za-z]{2})?)?/(foryou|following|friends|explore|live|shortdrama)") || p.matches("/[a-z]{2}(-[A-Za-z]{2})?");
+            feed = p.matches("(/[a-z]{2,3}(-[A-Za-z]{2,4}){0,2})?/(foryou|following|friends|explore|live|shortdrama)") || p.matches("/[a-z]{2}(-[A-Za-z]{2})?");
             single = p.matches("/@[^/]+/(video|photo)/.+");
         } else if (site.equals(X)) {
             feed = p.matches("/(home|i/grok)(/.*)?") && b("x_home") || p.matches("/explore(/.*)?") && b("x_explore") || p.matches("/notifications(/.*)?") && b("x_notifications");

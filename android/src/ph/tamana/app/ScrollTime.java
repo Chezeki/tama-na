@@ -36,7 +36,9 @@ public final class ScrollTime {
     /** Bring the numbers up to date: a new day starts fresh, and a session that ran out is closed. */
     public void settle(long now) {
         long d = dayStart(now);
-        if (d != day) { day = d; used = 0; extra = 0; since = 0; }
+        // In another time zone 4 AM moves by some hours. That is still the same day, not a new one.
+        if (d - day >= 12 * HOUR) { used = 0; extra = 0; since = 0; }
+        day = d;
         if (since > now) since = now;   // The clock was moved back.
         if (since > 0 && now >= since + bank(now)) spend(now);
     }
