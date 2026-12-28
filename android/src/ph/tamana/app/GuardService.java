@@ -58,6 +58,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private long lastCount, lastJump, lastRewind;
     private int jumps, rewinds, firstPage = -1;
     private View grab;
+    private volatile boolean aside;    // The app is in the half they are not using. Back would press Back in the other one.
     private volatile Rect win;         // The app's own window when it doesn't fill the phone, or null.
     private volatile boolean media = true;
     private volatile long lastAcross = -100000, lastMoved = -100000;
@@ -197,6 +198,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
      * If it was something else, the lock is gone in under a second and nobody noticed.
      */
     private void maybePreLock(long touch) {
+        if (typing) return;
         if (lastScroll >= touch) { note("scrolling"); return; }
         preLock(touch, "tap");
     }
@@ -454,7 +456,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean x = Rules.X.equals(front) && c != null && c.toString().contains("RecyclerView");
         if (c == null || !x && !c.toString().contains("Pager") || e.getFromIndex() < 0) return;
         if (firstPage < 0) firstPage = e.getFromIndex();
-        else if (e.getFromIndex() > firstPage) { firstPage = -1; performGlobalAction(GLOBAL_ACTION_BACK); }
+        else if (e.getFromIndex() > firstPage) { firstPage = -1; if (!aside) performGlobalAction(GLOBAL_ACTION_BACK); }
     }
 
     private long due;
@@ -586,8 +588,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // Walk out of the feed. After a few failed tries, stop pressing and just stay covered.
         if ((d.jump != null || d.back) && jumps < 4 && t - lastJump > 700 && t - whySince >= FADE) {
             lastJump = t; jumps++;
-            if (d.backFirst && jumps == 1) performGlobalAction(GLOBAL_ACTION_BACK);
-            else if (d.jump == null || !click(d.jump)) { if (d.back || jumps > 2) performGlobalAction(GLOBAL_ACTION_BACK); }
+            if (d.backFirst && jumps == 1 && !aside) performGlobalAction(GLOBAL_ACTION_BACK);
+            else if (d.jump == null || !click(d.jump)) { if ((d.back || jumps > 2) && !aside) performGlobalAction(GLOBAL_ACTION_BACK); }
         }
         if (d.toTop != null) {
             // Give the page a moment to load, press Home once, and give up after a second and a half.
@@ -691,16 +693,29 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private Rules.Screen read() {
         AccessibilityNodeInfo root = null;
         int keyboard = 0;
-        typing = false;
+        boolean keys = false;
         AccessibilityWindowInfo mine = null;
         List<AccessibilityWindowInfo> all = getWindows();
         for (AccessibilityWindowInfo w : all) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 Rect r = new Rect(); w.getBoundsInScreen(r);
-                if (r.height() > 200) { keyboard = r.top; typing = true; }
+                if (r.height() > 200) { keyboard = r.top; keys = true; }
             } else if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isFocused()) { root = w.getRoot(); mine = w; }
         }
+        typing = keys;   // Set once: a key pressed in the middle of a look must not seem like a tap in the chat.
+        if (keys && preTouch != 0 && !shielded) endPre("the keyboard came up");   // That tap was for the message box.
         if (all.isEmpty()) root = getRootInActiveWindow();
+        aside = false;
+        if (root != null && (root.getPackageName() == null || Rules.appFor(root.getPackageName().toString()) == null))
+            for (AccessibilityWindowInfo w : all) {   // Split screen: they are using the other half, but the feed is still there to swipe.
+                if (w == mine || w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || floating(w)) continue;
+                Rect r = new Rect(); w.getBoundsInScreen(r);
+                if (size.y == 0 || r.isEmpty() || fills(r) || r.height() < size.y / 5) continue;
+                AccessibilityNodeInfo other = w.getRoot();
+                String app = other == null || other.getPackageName() == null ? null : Rules.appFor(other.getPackageName().toString());
+                if (app == null || Rules.WEB.equals(app) || !store.active(app)) continue;
+                root = other; mine = w; aside = true; break;
+            }
         if (root == null || root.getPackageName() == null) {
             if (full && front != null) poke(400);   // Between two screens. Look again shortly.
             front = null;
@@ -791,6 +806,11 @@ public final class GuardService extends AccessibilityService implements Shield.H
         return r.height() < size.y / 5 ? null : r;
     }
     private boolean fills(Rect r) { return r.width() > size.x * 0.85f && r.height() > size.y * 0.85f; }
+
+    /** A small video that floats over other apps. Nobody scrolls in those. Newer than the SDK this is compiled with. */
+    private static boolean floating(AccessibilityWindowInfo w) {
+        try { return (Boolean) AccessibilityWindowInfo.class.getMethod("isInPictureInPictureMode").invoke(w); } catch (Exception e) { return false; }
+    }
 
     private String address = "", addressPkg = "";
 

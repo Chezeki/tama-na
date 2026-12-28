@@ -21,7 +21,12 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
-        web = new WebView(this);
+        try { web = new WebView(this); }
+        catch (RuntimeException e) {   // Android draws web pages with an app of its own, and that one can be off or in the middle of an update.
+            android.widget.TextView t = new android.widget.TextView(this); t.setPadding(60, 160, 60, 60); t.setTextSize(18);
+            t.setText("Android System WebView is off or being updated, so this page can't be shown right now. Try again in a minute. What you blocked stays blocked.");
+            setContentView(t); return;
+        }
         web.setBackgroundColor(getResources().getColor(R.color.paper));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -33,7 +38,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if ("check".equals(i.getStringExtra("page"))) web.evaluateJavascript("location.hash='check'", null);
+        if (web != null && "check".equals(i.getStringExtra("page"))) web.evaluateJavascript("location.hash='check'", null);
     }
 
     /** Version, health and whether it is installed, for each app. */
@@ -53,9 +58,9 @@ public final class MainActivity extends Activity {
         return out;
     }
 
-    @Override protected void onResume() { super.onResume(); web.evaluateJavascript("window.refresh&&refresh()", null); }
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.evaluateJavascript("window.refresh&&refresh()", null); }
+    @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 
     private boolean enabled() {
         String on = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);

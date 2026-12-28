@@ -168,7 +168,7 @@ public class RulesTest {
         String[][] web = {
             {"youtube.com/watch?v=abc", "ALLOW"}, {"m.youtube.com/watch", "ALLOW"}, {"youtube.com", "ALLOW"}, {"m.youtube.com/shorts/abc", "COVER"},
             {"instagram.com/reels/", "COVER"}, {"https://www.instagram.com/reel/abc/", "LOCK"}, {"instagram.com/direct/inbox/", "ALLOW"}, {"instagram.com", "ALLOW"},
-            {"instagram.com/accounts/login", "ALLOW"}, {"tiktok.com/foryou", "COVER"}, {"tiktok.com/@ana/video/12", "LOCK"}, {"tiktok.com/messages", "ALLOW"}, {"tiktok.com/@ana", "ALLOW"},
+            {"instagram.com/accounts/login", "ALLOW"}, {"tiktok.com/foryou", "COVER"}, {"tiktok.com/fil-PH/foryou", "COVER"}, {"tiktok.com/zh-Hant-TW/foryou", "COVER"}, {"tiktok.com/en/foryou", "COVER"}, {"tiktok.com/tag/dance", "ALLOW"}, {"tiktok.com/discover", "ALLOW"}, {"touch.facebook.com/reel/3", "LOCK"}, {"tiktok.com/@ana/video/12", "LOCK"}, {"tiktok.com/messages", "ALLOW"}, {"tiktok.com/@ana", "ALLOW"},
             {"m.facebook.com/reel/55", "LOCK"}, {"facebook.com/reel/", "COVER"}, {"facebook.com/watch/?v=9", "ALLOW"}, {"facebook.com/ana/videos/9", "ALLOW"}, {"facebook.com/v19.0/dialog/oauth", "ALLOW"},
             {"example.edu", "ALLOW"}, {"notinstagram.com/reels", "ALLOW"}, {"instagram.com.evil.site/reels", "ALLOW"}, {"instagram.com reels", "ALLOW"}};
         for (String[] w : web) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
