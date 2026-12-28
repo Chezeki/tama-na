@@ -4,3 +4,4 @@ out/
 *.p12
 key-base64.txt
 password.txt
+android/bench/out/

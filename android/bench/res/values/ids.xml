@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<item type="id" name="main_feed_action_bar"/><item type="id" name="reels_tray_container"/><item type="id" name="tab_bar"/>
+<item type="id" name="feed_tab"/><item type="id" name="clips_tab"/><item type="id" name="direct_tab"/><item type="id" name="search_tab"/><item type="id" name="profile_tab"/>
+<item type="id" name="direct_thread_header"/><item type="id" name="direct_thread_list"/><item type="id" name="direct_inbox_action_bar"/><item type="id" name="profile_header_container"/>
+<item type="id" name="clips_viewer_view_pager"/><item type="id" name="reply_bar_container"/><item type="id" name="action_bar_search_edit_text"/><item type="id" name="row_search_user_username"/>
+<item type="id" name="action_bar_button_back"/><item type="id" name="ImmersiveVideo"/>
+</resources>
