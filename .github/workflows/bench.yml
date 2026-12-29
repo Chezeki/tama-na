@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs: {phones: "${{ steps.pick.outputs.phones }}"}
     steps:
-      - id: pick
+      - id: pick   # "typing" is a short cut into "rough", so it only runs when asked for.
         env: {ONLY: "${{ inputs.only }}"}
         run: |
           cat > all.json <<'END'
@@ -42,7 +42,7 @@ jobs:
             {"api": 36, "part": "typing"}
           ]
           END
-          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
+          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 and $p != "typing" or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
   phone:
     needs: plan
     runs-on: ubuntu-24.04
