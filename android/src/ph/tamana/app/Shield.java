@@ -283,6 +283,9 @@ final class Shield {
         if (under != null && kind == Rules.Kind.COVER && k == Rules.Kind.COVER) {
             view = null;
             ui.postDelayed(new Runnable() { @Override public void run() { drop(under); } }, 260);
+        } else if (under instanceof Lock && k == Rules.Kind.COVER) {   // Keep the lock until the cover can take touches, or a swipe fits in between.
+            view = null;
+            ui.postDelayed(new Runnable() { @Override public void run() { drop(under); } }, 260);
         } else hide();
         curtain = title.isEmpty(); faded = false;
         kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;

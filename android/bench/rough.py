@@ -141,6 +141,16 @@ def basics():
             home(); open_(IG, "home"); time.sleep(1); o = [x.split(" ")[-3] for x in logs() if "ORIGIN" in x]; clear(); Touch().tap(W * .12, int((o or [d.TOP])[-1]) + BAR + 50 * DP).wait(900).go(); ok.append(has(logs(), "TAP story"))
         row(f"guard {'on' if on else 'off'}: tapping a story, 4 times", ok, sum(ok) == 4); print("    why", why(), ours())
 
+def cold():
+    """The very first reel after the phone starts. Later ones are easier: Android has everything ready by then."""
+    guard(False); sh(f"am force-stop {ME}"); time.sleep(1); guard(); time.sleep(4); home(); open_(IG, "chat", 0, "--ei touches 1"); time.sleep(1); clear()
+    t = Touch().tap(*d.REEL).wait(150)
+    for _ in range(3): t.up().wait(220)
+    t.wait(1500).go(); l = logs(); raw = sh("logcat -d -v uptime"); open("out/cold.txt", "w").write(raw)
+    for x in raw.splitlines():
+        if re.search(r" (BENCH|TIME|HAND|WHY) *: ", x): print("   ", x.split(None, 4)[-1][:150])
+    row("the first reel after the phone starts: reels that slipped through", pages(l) if has(l, "SCREEN reel") else "never opened", has(l, "SCREEN reel") > 0 and pages(l) == 0)
+
 def ending():
     now = int(sh("date +%s")) * 1000; day = (now - 14400000) // 86400000 * 86400000 + 14400000
     prefs(BASE + f"<string name='st_mode'>bank</string><long name='st_ready' value='1' /><long name='st_day' value='{day}' /><long name='st_since' value='{now - 3600000 + 32000}' />")
@@ -184,7 +194,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((cold,) if os.environ.get("PART") == "cold" else (taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()
