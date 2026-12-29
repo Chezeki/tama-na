@@ -74,7 +74,7 @@ jobs:
           printf 'hw.keyboard=yes\nhw.ramSize=3072\nhw.cpu.ncore=4\n' >> $HOME/avd/p.avd/config.ini
           nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.txt 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          adb root; sleep 3; adb wait-for-device
+          for i in 1 2 3 4 5; do adb root && break; echo "the phone is not ready for that yet"; sleep 5; done; sleep 3; adb wait-for-device; [ "$(adb shell id -u)" = 0 ]
       - name: Use it
         working-directory: android/bench
         run: |

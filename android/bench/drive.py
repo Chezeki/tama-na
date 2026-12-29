@@ -46,8 +46,8 @@ def tile(a, b):
     for p in (pa, pb): sh("am force-stop " + p)
     home(); sh("am start -n " + a); time.sleep(1.5); sh("am start -n " + b); time.sleep(2); t = tasks()
     o = sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t.get(pa)} 0"); time.sleep(2); sh("am start -n " + b); time.sleep(2.5)
-    if not where(pa) or not where(pb):   # Before Android 12 split screen was a kind of window.
-        o += sh("am start --windowingMode 3 -n " + a); time.sleep(2); o += sh("am start --windowingMode 4 -n " + b); time.sleep(2.5)
+    if not where(pa) or not where(pb):   # Before Android 12: hold the button for recent apps, and the app on screen moves to the top.
+        home(); sh("am start -n " + a); time.sleep(2); sh("input keyevent --longpress KEYCODE_APP_SWITCH"); time.sleep(3); sh("am start -n " + b); time.sleep(3)
     A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ("tasks", t, o[-300:]))
     if A and B and A[3] <= B[1] + 8 and min(A[2] - A[0], B[2] - B[0]) > W * .9 and max(A[3] - A[1], B[3] - B[1]) < full * .75: return A, B
 def cpu(who=ME):
