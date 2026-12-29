@@ -95,18 +95,17 @@ def shade():
     sh("cmd statusbar collapse"); time.sleep(.5); clear(); Touch().up().wait(250).up().wait(900).go(); row("shade closed again: reels that slipped through", logs()[:4], pages(logs()) == 0)
     home(); open_(IG, "home"); sh("input keyevent 187"); time.sleep(1.5); shot("recents"); row("recent apps: our windows in the way", ours(), not ours()); home()
 
-def typing(fresh=True):
+def typing():
     sh("settings put secure show_ime_with_hard_keyboard 1"); out = {}
     for on in (False, True):
         guard(on); time.sleep(3); got = []
         for wait in (600, 600, 900, 900, 1500, 1500, 2500, 2500):
-            home()
-            if fresh: sh(f"am force-stop {IG}")   # A keyboard left up from the last try moves the message box, and the tap misses it.
-            open_(IG, "chat"); time.sleep(.6); box = [x.split("ORIGIN ")[1] for x in logs() if "ORIGIN" in x][-1:]; clear(); y = H - BAR / 2; kb = H - 150 * DP
+            home(); sh(f"am force-stop {IG}")   # Start clean: right after another try, the letters often went missing even without us.
+            open_(IG, "chat"); time.sleep(.6); clear(); y = H - BAR / 2; kb = H - 150 * DP
             t = Touch().tap(W * .5, y).wait(wait)
             for i in range(10): t.tap(W * (.15 + .07 * i), kb, 45).wait(75)
             t.wait(900).go(); l = [x for x in logs() if "TYPED" in x]; n = int(l[-1].split("TYPED ")[1].split(" ")[0]) if l else 0; got.append(n)
-            if n < 9: print("   lost letters", "with us" if on else "without us", wait, n, "page was", box, why())
+            if on and n < 9: print("   lost letters", wait, n, why())
         out[on] = got
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
@@ -141,23 +140,6 @@ def basics():
         for _ in range(4):
             home(); open_(IG, "home"); time.sleep(1); o = [x.split(" ")[-3] for x in logs() if "ORIGIN" in x]; clear(); Touch().tap(W * .12, int((o or [d.TOP])[-1]) + BAR + 50 * DP).wait(900).go(); ok.append(has(logs(), "TAP story"))
         row(f"guard {'on' if on else 'off'}: tapping a story, 4 times", ok, sum(ok) == 4); print("    why", why(), ours())
-
-def cold():
-    """The very first reel after Tama Na starts, when it has never had to put a lock up before."""
-    got = []
-    for _ in range(1):
-        guard(False); sh(f"am force-stop {ME}"); time.sleep(1); guard(); time.sleep(4); home(); open_(IG, "chat", 0); time.sleep(1); clear()
-        t = Touch().tap(*d.REEL).wait(150)
-        for _ in range(3): t.up().wait(220)
-        t.wait(1500).go(); l = logs(); got.append(pages(l) if has(l, "SCREEN reel") else "no reel")
-        print("   ", l[:6], "|", whole())
-    row("first reel after starting, one start: reels that slipped through", got, got == [0])
-def whole(): return [y.split("WHY", 1)[1].split(": ", 1)[-1][:80] for y in sh("logcat -d -s WHY:I").splitlines() if "WHY" in y and "beginning" not in y][:16]
-def scrolls():
-    for k in range(3):
-        for wait in (150, 300, 500, 800):
-            home(); open_(IG, "chat"); time.sleep(.5); clear(); Touch().tap(W * .5, d.TOP + BAR + 45 * DP).wait(wait).up(140).wait(900).go(); print("   scroll", wait, "moved" if has(logs(), "CHAT") else "stuck", logs()[:3], whole())
-def typing_old(): typing(False)
 
 def ending():
     now = int(sh("date +%s")) * 1000; day = (now - 14400000) // 86400000 * 86400000 + 14400000
@@ -202,7 +184,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((cold,) if os.environ.get("PART") == "four" else (taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()
