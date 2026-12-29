@@ -16,10 +16,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36]
-        part: [cold]
-        code: [old, new]
-        look: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        include:
+          - {api: 36, part: basics, code: old}
+          - {api: 34, part: basics, code: old}
+          - {api: 36, part: rough}
+          - {api: 34, part: rough}
+          - {api: 30, part: rough}
+          - {api: 26, part: rough}
+          - {api: 34, part: rest}
+          - {api: 36, part: rest}
+          - {api: 34, part: reels}
+          - {api: 36, part: reels}
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
@@ -63,6 +70,5 @@ jobs:
         if: always()
         with:
           name: shots-${{ matrix.variant }}-${{ matrix.code }}-${{ matrix.api }}-${{ matrix.part }}-${{ matrix.look }}
-          path: |
-            android/bench/out/*.png
+          path: android/bench/out/*.png
           if-no-files-found: ignore
