@@ -41,13 +41,11 @@ def where(pkg):
             f = re.findall(r"[ ]frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b) or re.findall(r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b)
             if f: return tuple(map(int, f[0]))
 def tile(a, b):
-    """Puts two apps in split screen, a above b, and makes sure it is real: side by side, the whole width, no pop-up. a and b are what "am start" needs."""
+    """Puts two apps in split screen, a above b, and makes sure it is real: side by side, the whole width, no pop-up. Works from Android 14 on; Android 11 would not split for a script. a and b are what "am start" needs."""
     pa, pb = a.split()[0].split("/")[0], b.split()[0].split("/")[0]; full = max(int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]), H)
     for p in (pa, pb): sh("am force-stop " + p)
     home(); sh("am start -n " + a); time.sleep(1.5); sh("am start -n " + b); time.sleep(2); t = tasks()
     o = sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t.get(pa)} 0"); time.sleep(2); sh("am start -n " + b); time.sleep(2.5)
-    if not where(pa) or not where(pb):   # Before Android 12: hold the button for recent apps, and the app on screen moves to the top.
-        home(); sh("am start -n " + a); time.sleep(2); sh("input keyevent --longpress KEYCODE_APP_SWITCH"); time.sleep(3); sh("am start -n " + b); time.sleep(3)
     A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ("tasks", t, o[-300:]))
     if A and B and A[3] <= B[1] + 8 and min(A[2] - A[0], B[2] - B[0]) > W * .9 and max(A[3] - A[1], B[3] - B[1]) < full * .75: return A, B
 def cpu(who=ME):

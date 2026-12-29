@@ -36,7 +36,6 @@ jobs:
             {"api": 36, "part": "rest"},
             {"api": 34, "part": "reels"},
             {"api": 36, "part": "reels"},
-            {"api": 30, "part": "split"},
             {"api": 34, "part": "split"},
             {"api": 36, "part": "split"}
           ]
