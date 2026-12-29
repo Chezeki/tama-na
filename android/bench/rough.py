@@ -187,3 +187,4 @@ def go():
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()
+finish()

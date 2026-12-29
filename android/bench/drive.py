@@ -176,4 +176,7 @@ def main():
     p = sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml"); e = re.findall(r'name="error">(.*?)</string>', p, re.S); row("swallowed errors", e[0][:900] if e else "none", not e)
     sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); row("windows left after switching it off", windows(), windows() == 0)
     print(f"\n{len(rows) - len(fails)} of {len(rows)} fine"); [print("  needs a look:", f) for f in fails]
-if __name__ == "__main__": main()
+def finish():
+    """Turns the job red when a check failed, or when nothing was checked at all."""
+    if fails or not rows: sys.exit(f"{len(fails)} of {len(rows)} checks failed: " + "; ".join(fails))
+if __name__ == "__main__": main(); finish()
