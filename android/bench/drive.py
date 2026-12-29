@@ -60,13 +60,13 @@ BAR = 56 * DP
 def tabx(i): side = 16 * DP; return side + (W - 2 * side) / 5 * (i + .5)
 
 TOP = 0
-def origin():
+def origin():   # Ask on the second opening: on a cold start the bars along the edges may not be counted yet.
     global H, TOP
     for x in logs():
         if "ORIGIN" in x: _, _, y, _, h = x.split(" ")[-5:]; TOP = int(y); H = TOP + int(h)
 def main():
     print(f"screen {W}x{H}, {DP} px per dp, service: {sh('settings get secure enabled_accessibility_services').strip()}")
-    clear(); open_(IG, "chat"); origin(); print("origin", TOP, H)
+    open_(IG, "chat"); clear(); open_(IG, "chat"); origin(); print("origin", TOP, H)
     global REEL, TABY, FULL
     FULL = int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]); REEL = (W * .5, TOP + BAR + 220 * DP); TABY = H - 12 * DP - 32 * DP
     PART = os.environ.get("PART", "")

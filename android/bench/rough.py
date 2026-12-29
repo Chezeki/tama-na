@@ -96,18 +96,29 @@ def shade():
     home(); open_(IG, "home"); sh("input keyevent 187"); time.sleep(1.5); shot("recents"); row("recent apps: our windows in the way", ours(), not ours()); home()
 
 def keyboard(): return "mInputShown=true" in sh("dumpsys input_method")
+def chat_ready():
+    """A fresh chat, full height, with no keyboard left over from the last try. A leftover one squeezes the stand-in app, and then the tap misses the message box."""
+    home(); sh(f"am force-stop {IG}")
+    for _ in range(20):
+        if not keyboard(): break
+        time.sleep(.5)
+    for _ in range(4):
+        clear(); open_(IG, "chat"); time.sleep(.6); o = [list(map(int, x.split(" ")[-3:])) for x in logs() if "ORIGIN" in x]
+        if o and o[-1][0] + o[-1][2] == H and not keyboard(): return True
+    print("   the chat never opened at full height", o, "keyboard", keyboard()); return False
 def typing():
-    sh("settings put secure show_ime_with_hard_keyboard 1"); out = {}
+    sh("settings put secure show_ime_with_hard_keyboard 1"); out = {}; unready = 0
+    guard(False); chat_ready(); Touch().tap(W * .5, H - BAR / 2).wait(4000).go()   # The very first time, the keyboard itself is slow to start.
     for on in (False, True):
         guard(on); time.sleep(3); got = []
         for wait in (600, 600, 900, 900, 1500, 1500, 2500, 2500):
-            home(); before = keyboard(); sh(f"am force-stop {IG}"); clear()
-            open_(IG, "chat", 700, "--ei touches 1"); time.sleep(.6); o = [x for x in logs() if "ORIGIN" in x]; ready = keyboard(); clear(); y = H - BAR / 2; kb = H - 150 * DP
+            unready += not chat_ready(); clear(); y = H - BAR / 2; kb = H - 150 * DP
             t = Touch().tap(W * .5, y).wait(wait)
             for i in range(10): t.tap(W * (.15 + .07 * i), kb, 45).wait(75)
             t.wait(900).go(); l = [x for x in logs() if "TYPED" in x]; n = int(l[-1].split("TYPED ")[1].split(" ")[0]) if l else 0; got.append(n)
-            print("   TEMP", on, wait, n, "kb", before, ready, keyboard(), "origin", o, "H", H, "where", where(IG), "hand", len(hand()), hand()[:3], sh("dumpsys window | grep mCurrentFocus").strip()); shot(f"typing-{on}-{len(got)}")
+            if on and n < 9: print("   lost letters", wait, n, why())
         out[on] = got
+    row("typing: the phone itself takes the letters, so the next check means something", (out[False], unready), sum(out[False]) >= 60 and not unready)
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
 def hand(): return [y.split("HAND", 1)[1].split(": ", 1)[-1] for y in sh("logcat -d -s HAND:I").splitlines() if "HAND" in y][:9]
@@ -183,7 +194,7 @@ def long_run():
     row("memory after 12 rounds of everything (MB)", (f(a), f(b)), f(b) < f(a) + 25); row("windows left behind", ours(), not ours())
 
 def go():
-    guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
+    guard(); time.sleep(3); open_(IG, "chat"); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
     for f in ((taps,) if os.environ.get("PART") == "basics" else (typing,) if os.environ.get("PART") == "typing" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
