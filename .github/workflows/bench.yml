@@ -5,28 +5,51 @@ on:
   push:
     branches: [break-it-bench]
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these parts, for example "split rest". Empty is everything.'
+        default: ''
+      code:
+        description: 'Write "old" to try the released app from main instead, to see that a check really catches something.'
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
+  plan:   # Leaves out the parts nobody asked for, so they don't show up as a green phone that did nothing.
+    runs-on: ubuntu-24.04
+    outputs: {phones: "${{ steps.pick.outputs.phones }}"}
+    steps:
+      - id: pick
+        env: {ONLY: "${{ inputs.only }}"}
+        run: |
+          cat > all.json <<'END'
+          [
+            {"api": 36, "part": "basics", "code": "old"},
+            {"api": 34, "part": "basics", "code": "old"},
+            {"api": 36, "part": "rough"},
+            {"api": 34, "part": "rough"},
+            {"api": 30, "part": "rough"},
+            {"api": 26, "part": "rough"},
+            {"api": 34, "part": "rest"},
+            {"api": 36, "part": "rest"},
+            {"api": 34, "part": "reels"},
+            {"api": 36, "part": "reels"},
+            {"api": 30, "part": "split"},
+            {"api": 34, "part": "split"},
+            {"api": 36, "part": "split"}
+          ]
+          END
+          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
   phone:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 36, part: basics, code: old}
-          - {api: 34, part: basics, code: old}
-          - {api: 36, part: rough}
-          - {api: 34, part: rough}
-          - {api: 30, part: rough}
-          - {api: 26, part: rough}
-          - {api: 34, part: rest}
-          - {api: 36, part: rest}
-          - {api: 34, part: reels}
-          - {api: 36, part: reels}
+        include: ${{ fromJSON(needs.plan.outputs.phones) }}
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
@@ -37,7 +60,7 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends aapt apksigner dalvik-exchange zipalign libandroid-23-java android-sdk-platform-23 android-framework-res
       - name: Build
         run: |
-          [ "${{ matrix.code }}" != old ] || { git fetch -q --depth 1 origin main; git checkout FETCH_HEAD -- android/src android/test; }
+          [ "${{ matrix.code || inputs.code }}" != old ] || { git fetch -q --depth 1 origin main; git checkout FETCH_HEAD -- android/src android/test; }
           VARIANT=${{ matrix.variant }} android/bench/build.sh
           git fetch -q --depth 1 origin tag v2.2.5 && git checkout FETCH_HEAD -- android/src android/assets android/test android/res android/AndroidManifest.xml android/build.sh && rm -f android/test/FuzzTest.java
           cp android/bench/out/tamana.apk /tmp/new.apk; android/bench/build.sh; mv android/bench/out/tamana.apk android/bench/out/old.apk; mv /tmp/new.apk android/bench/out/tamana.apk
@@ -61,11 +84,11 @@ jobs:
           adb shell settings put global enable_freeform_support 1; adb shell settings put global force_resizable_activities 1
           if [ ${{ matrix.api }} = 34 ]; then adb shell stop; adb shell start; sleep 5; timeout 200 adb shell 'while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 2; done'; sleep 10; adb shell input keyevent 82; fi; sleep 10
           [ -z "${{ matrix.size }}" ] || { adb shell wm size ${{ matrix.size }}; adb shell wm density ${{ matrix.density }}; adb shell settings put system font_scale ${{ matrix.font || '1.0' }}; sleep 5; }
-          for a in com.instagram.android com.twitter.android tamana; do adb install -r -g out/$a.apk; done
+          for a in com.instagram.android com.twitter.android com.brave.browser com.opera.browser tamana; do adb install -r -g out/$a.apk; done
           adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
           adb shell settings put secure accessibility_enabled 1; sleep 4
           adb shell getprop persist.sys.timezone; for i in 1 2 3 4; do adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService; adb shell settings put secure accessibility_enabled 1; sleep 5; done; adb shell settings get secure enabled_accessibility_services
-          if [ "${{ matrix.part }}" != reels ] && [ "${{ matrix.part }}" != rest ]; then PART=${{ matrix.part }} python3 rough.py; else PART=${{ matrix.part }} python3 drive.py; fi
+          if [ "${{ matrix.part }}" = split ]; then python3 split.py; elif [ "${{ matrix.part }}" != reels ] && [ "${{ matrix.part }}" != rest ]; then PART=${{ matrix.part }} python3 rough.py; else PART=${{ matrix.part }} python3 drive.py; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

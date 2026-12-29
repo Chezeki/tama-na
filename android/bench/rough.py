@@ -150,13 +150,13 @@ def ending():
 
 def other_half():
     """Split screen: go back and forth between the feed and the other half."""
-    if API < 34: return
+    if API < 34: skip("split screen, switching sides", "this script only knows how to split the screen from Android 14 on"); return
     prefs(BASE); sh("am start -n com.android.settings/.Settings"); time.sleep(2); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home"); time.sleep(2)
     t = re.findall(r"taskId=(\d+): com\.android\.settings", sh("am stack list")); print("   tasks", t)
-    if not t: return
+    if not t: row("split screen, switching sides: the other app opened", "no", False); return
     sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t[0]} 0"); time.sleep(2); clear(); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home"); time.sleep(2.5); shot("half")
     o = [list(map(int, x.split(" ")[-4:])) for x in logs() if "ORIGIN" in x]
-    if not o or o[-1][3] > H * .8: print("   would not split", o); return
+    if not o or o[-1][3] > H * .8: row("split screen, switching sides: the phone split", o, False); return
     x0, y0, w, h = o[-1]; other = H * .25 if y0 > H * .3 else H * .75; clear(); t = Touch()
     got = []
     for _ in range(5): clear(); Touch().tap(W * .97, other).wait(900).swipe(W / 2, y0 + h * .75, W / 2, y0 + h * .3).wait(900).go(); got.append(has(logs(), "FEED"))
@@ -186,6 +186,6 @@ def go():
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
     for f in ((taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
-    print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
+    print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine"); [print("  NOT TESTED:", *s) for s in d.skips]
 go()
 finish()

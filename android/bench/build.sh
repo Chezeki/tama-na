@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the two stand-in apps, and Tama Na itself with a throwaway key. For test phones only.
+# Builds the stand-in apps, and Tama Na itself with a throwaway key. For test phones only.
 set -eo pipefail; cd "$(dirname "$0")"
 RES=/usr/share/android-framework-res/framework-res.apk
 SDK=/usr/lib/android-sdk/platforms/android-23/android.jar; [ -f "$SDK" ] || SDK=$(dpkg -L libandroid-23-java | grep 'android.*\.jar$' | head -1)
@@ -8,7 +8,7 @@ mkdir -p out; export KEY_PASS=benchbench KEY=$PWD/out/bench.jks
 rm -rf out/classes; mkdir -p out/classes
 javac -nowarn -source 8 -target 8 -bootclasspath "$SDK" -d out/classes $(find src -name '*.java') 2> out/javac.txt || { cat out/javac.txt; exit 1; }
 dalvik-exchange --dex --min-sdk-version=26 --output=out/classes.dex out/classes
-for pkg in com.instagram.android com.twitter.android; do
+for pkg in com.instagram.android com.twitter.android com.brave.browser com.opera.browser; do
   sed "s/PKG/$pkg/g" manifest.xml > out/AndroidManifest.xml
   rm -f out/raw.apk; aapt package -f -M out/AndroidManifest.xml -S res -I "$RES" -F out/raw.apk
   (cd out && aapt add raw.apk classes.dex > /dev/null); zipalign -f 4 out/raw.apk out/al.apk

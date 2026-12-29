@@ -6,7 +6,7 @@ def sh(c, t=60):
 W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
 DP = int(re.findall(r"(\d+)", sh("wm density"))[-1]) / 160
 IG, X, ME = "com.instagram.android", "com.twitter.android", "ph.tamana.app"
-rows, fails = [], []
+rows, fails, skips = [], [], []
 
 class Touch:
     """A script for Android's own monkey tool, so taps and swipes land within milliseconds of each other."""
@@ -32,6 +32,24 @@ def home(): sh("input keyevent HOME"); time.sleep(.8)
 def pages(l): return max([int(x.split()[-1]) for x in l if " PAGE " in " " + x and "PAGE" in x] or [0])
 def has(l, w): return sum(1 for x in l if w in x)
 def row(name, value, ok): rows.append((name, value, ok)); (None if ok else fails.append(name)); print(("ok    " if ok else "FAIL  ") + name + ": " + str(value), flush=True)
+def skip(name, why): skips.append((name, why)); print(f"SKIP  {name}: {why}", flush=True)
+def tasks(): return {p: t for t, p in re.findall(r"taskId=(\d+): ([\w.]+)/", sh("am stack list"))}
+def where(pkg):
+    """The bounds of an app's own window, asked from the phone and not from the app: left, top, right, bottom."""
+    for b in re.split(r"\n  Window #", sh("dumpsys window windows"))[1:]:
+        if re.match(r"\d+ Window\{\w+ \w+ " + re.escape(pkg) + "/", b) and "isOnScreen=true" in b and "isVisible=true" in b:
+            f = re.findall(r"[ ]frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b) or re.findall(r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b)
+            if f: return tuple(map(int, f[0]))
+def tile(a, b):
+    """Puts two apps in split screen, a above b, and makes sure it is real: side by side, the whole width, no pop-up. a and b are what "am start" needs."""
+    pa, pb = a.split()[0].split("/")[0], b.split()[0].split("/")[0]; full = max(int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]), H)
+    for p in (pa, pb): sh("am force-stop " + p)
+    home(); sh("am start -n " + a); time.sleep(1.5); sh("am start -n " + b); time.sleep(2); t = tasks()
+    o = sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t.get(pa)} 0"); time.sleep(2); sh("am start -n " + b); time.sleep(2.5)
+    if not where(pa) or not where(pb):   # Before Android 12 split screen was a kind of window.
+        o += sh("am start --windowingMode 3 -n " + a); time.sleep(2); o += sh("am start --windowingMode 4 -n " + b); time.sleep(2.5)
+    A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ("tasks", t, o[-300:]))
+    if A and B and A[3] <= B[1] + 8 and min(A[2] - A[0], B[2] - B[0]) > W * .9 and max(A[3] - A[1], B[3] - B[1]) < full * .75: return A, B
 def cpu(who=ME):
     pid = sh(f"pidof {who}").strip()
     if not pid: return 0
@@ -128,9 +146,9 @@ def main():
         home(); how(); time.sleep(3.5); shot(name); clear()
         sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen chat --ei jank 300"); time.sleep(2.5)
         o = [x.split(" ")[-4:] for x in logs() if "ORIGIN" in x]
-        if not o: print("   ", name, "never opened"); return
+        if not o: row(name + ": the window opened", "never", False); return
         x0, y0, w, h = map(int, o[-1]); print("  ", name, "window:", x0, y0, w, h)
-        if h > H * .8 and w > W * .8: print("    this phone would not make it smaller"); return
+        if h > H * .8 and w > W * .8: skip(name, "this phone would not make the window smaller"); return
         cx = x0 + w / 2; clear(); t = Touch().tap(cx, y0 + BAR + 220 * DP).wait(1200)
         for _ in range(3): t.swipe(cx, y0 + h * .75, cx, y0 + h * .25).wait(250)
         t.wait(900).go(); l = logs(); shot(name + "2"); row(name + ": reels that slipped through", (pages(l), [x.split(" ", 1)[1] for x in l][:5]), has(l, "SCREEN reel") == 1 and pages(l) == 0)
@@ -139,10 +157,8 @@ def main():
         t.wait(500).go(); shot(name + "3"); row(name + ": home feed", has(logs(), "FEED"), has(logs(), "FEED") == 0)
     small("popup", lambda: sh(f"am start -n {IG}/ph.tamana.bench.Fake --windowingMode 5 --es screen chat"))
     def split():
-        open_(X, "marks"); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen chat"); time.sleep(2)
-        ids = re.findall(r"taskId=(\d+): com\.(instagram|twitter)", sh("am stack list")); d = {b: a for a, b in ids}; print("   tasks", d)
-        if len(d) == 2: print("  ", sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {d['twitter']} 0")[-200:].strip())
-        time.sleep(2); sh(f"am start -n {IG}/ph.tamana.bench.Fake")
+        got = tile(f"{X}/ph.tamana.bench.Fake --es screen marks", f"{IG}/ph.tamana.bench.Fake --es screen chat")
+        row("split: the phone really split its screen", got, bool(got))
     small("split", split)
     sh("am force-stop " + X); sh("am force-stop " + IG)
     # 8. Battery: processor time over 20 seconds.
@@ -175,8 +191,11 @@ def main():
     crash = [l for l in sh("logcat -d -b crash").splitlines() if ME in l]; row("crashes", crash[:3], not crash)
     p = sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml"); e = re.findall(r'name="error">(.*?)</string>', p, re.S); row("swallowed errors", e[0][:900] if e else "none", not e)
     sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); row("windows left after switching it off", windows(), windows() == 0)
-    print(f"\n{len(rows) - len(fails)} of {len(rows)} fine"); [print("  needs a look:", f) for f in fails]
+    print(f"\n{len(rows) - len(fails)} of {len(rows)} fine"); [print("  needs a look:", f) for f in fails]; [print("  NOT TESTED:", *s) for s in skips]
 def finish():
     """Turns the job red when a check failed, or when nothing was checked at all."""
+    for n, why in skips: print(f"::warning title=Not tested on this phone::{n}: {why}")
+    f = os.environ.get("GITHUB_STEP_SUMMARY")
+    if f: open(f, "a").write(f"{len(rows) - len(fails)} of {len(rows)} fine\n" + "".join(f"- FAILED: {x}\n" for x in fails) + "".join(f"- NOT TESTED: {n}: {why}\n" for n, why in skips))
     if fails or not rows: sys.exit(f"{len(fails)} of {len(rows)} checks failed: " + "; ".join(fails))
 if __name__ == "__main__": main(); finish()

@@ -60,6 +60,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private View grab;
     private volatile boolean aside;    // The app is in the half they are not using. Back would press Back in the other one.
     private volatile Rect win;         // The app's own window when it doesn't fill the phone, or null.
+    private volatile int winId = -1;          // Which window that is, and its top part, to send Back to the right half.
+    private volatile AccessibilityNodeInfo winRoot;
+    private Beside beside;
     private volatile boolean media = true;
     private volatile long lastAcross = -100000, lastMoved = -100000;
 
@@ -91,6 +94,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         store = new Store(this);
         homeLook = store.home();
         shield = new Shield(this, this);
+        beside = new Beside();
         thread = new HandlerThread("scan", android.os.Process.THREAD_PRIORITY_DISPLAY); thread.start();
         scanner = new Handler(thread.getLooper());
         fastThread = new HandlerThread("probe", android.os.Process.THREAD_PRIORITY_DISPLAY); fastThread.start();
@@ -118,6 +122,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (fastThread != null) fastThread.quitSafely();
         guard = null;
         if (shield != null) shield.clearAll();
+        if (beside != null) beside.shield.clearAll();
         dropGrab();
     }
 
@@ -316,6 +321,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
         Point size = this.size;
         if (size.y == 0) return;
+        if (win != null && !pkg.equals(frontPkg)) { poke(0); return; }   // They just moved to the other half. Where that is, a full look has to say.
         boolean ig = Rules.IG.equals(app);
         boolean ownSaved = ig && from.equals("saved") && !store.on("instagram_saved");
         boolean reels = !ownSaved && (!ig || store.on("instagram_reels") || store.on("instagram_saved") || store.on("instagram_explore"));
@@ -449,6 +455,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     /** Backstop: if a locked reel somehow moves on to the next one, go back. */
     private void pageTurned(AccessibilityEvent e) {
+        if (!frontPkg.contentEquals(e.getPackageName())) return;   // The app in the other half turned a page.
         if (now.kind != Rules.Kind.LOCK || now.why.equals("Explore")) { firstPage = -1; return; }
         // Photos in one post turn sideways. That is not the next post.
         if (SystemClock.uptimeMillis() - lastAcross < 1500) { firstPage = -1; return; }
@@ -456,7 +463,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean x = Rules.X.equals(front) && c != null && c.toString().contains("RecyclerView");
         if (c == null || !x && !c.toString().contains("Pager") || e.getFromIndex() < 0) return;
         if (firstPage < 0) firstPage = e.getFromIndex();
-        else if (e.getFromIndex() > firstPage) { firstPage = -1; if (!aside) performGlobalAction(GLOBAL_ACTION_BACK); }
+        else if (e.getFromIndex() > firstPage) { firstPage = -1; if (backIsOurs()) performGlobalAction(GLOBAL_ACTION_BACK); }
     }
 
     private long due;
@@ -478,8 +485,10 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private final Runnable scan = new Runnable() {
         @Override public void run() {
             long start = scanStart = SystemClock.uptimeMillis();
-            if (!power.isInteractive()) { clear(); return; }   // Screen off: rest until it comes back on.
+            beside.wanted = false;
+            if (!power.isInteractive()) { clear(); beside.rest(); return; }   // Screen off: rest until it comes back on.
             try { look(); } catch (RuntimeException e) { fail(e); setGuard(null); clear(); }
+            beside.rest();   // Only now, so there is no gap when a cover changes hands.
             // Spend at most about a fifth of the time looking, so the battery survives.
             long took = SystemClock.uptimeMillis() - start;
             rest = Math.max(GAP, Math.min(700, took * 4));
@@ -504,6 +513,23 @@ public final class GuardService extends AccessibilityService implements Shield.H
         else a.abandonAudioFocus(null);
     }
 
+    private String passApp = "";
+    private boolean fromChat(String app) { return chatPass && (win == null || passApp.equals(app)) || SystemClock.uptimeMillis() - lastChat < 6000; }
+
+    private void player(String app, Rules.Decision d) {
+        xPlayer = Rules.X.equals(app) && (d.why.equals("single X video") || d.why.equals("X video") || d.why.equals("next X video"));
+        if (d.owner != null) xOwner = d.owner; else if (!xPlayer && !d.why.equals("typing")) xOwner = "";
+    }
+
+    private void remember(String app, Rules.Decision d) {
+        if (Rules.IG.equals(app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
+                || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("saved") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
+    }
+
+    private void keepOffBars(Rules.Decision d) {
+        if (d.kind != Rules.Kind.ALLOW && size.y > size.x) { int low = size.y - bar("navigation_bar_height"); d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, low); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], low); }
+    }
+
     private void look() {
         if (resting()) return;
         Rules.Screen s = read();
@@ -515,7 +541,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean linked = Rules.YT.equals(s.app) || Rules.FB.equals(s.app);
         if (linked) {
             // Being sent a Short or a reel is fine. The pass ends as soon as it is closed.
-            s.fromChat = chatPass || SystemClock.uptimeMillis() - lastChat < 6000;
+            s.fromChat = fromChat(s.app);
         }
         if (!lastPkg.equals(ytPkg)) { ytPkg = lastPkg; ytSeen = false; }
         s.canGoBack = ytSeen;
@@ -526,8 +552,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         media = d.media;
         if (d.kind != Rules.Kind.ALLOW) { if (!lastWhy.equals(s.app + d.why)) note("look says " + d.why + ", took " + (SystemClock.uptimeMillis() - scanStart)); preTouch = 0; }
         else if (preTouch != 0) { if (scanStart >= preTouch + SURE) endPre("look says " + d.why); else poke(Math.max(40, preTouch + SURE + 10 - SystemClock.uptimeMillis())); }
-        xPlayer = Rules.X.equals(s.app) && (d.why.equals("single X video") || d.why.equals("X video") || d.why.equals("next X video"));
-        if (d.owner != null) xOwner = d.owner; else if (!xPlayer && !d.why.equals("typing")) xOwner = "";
+        if (win == null || Rules.X.equals(s.app)) player(s.app, d);
         if (Rules.YT.equals(s.app) && d.kind == Rules.Kind.ALLOW && s.nodes.size() > 20) ytSeen = true;
         if (d.kind == Rules.Kind.ALLOW && hitAt > 0) {
             // This scan began before the player appeared, so its answer is already old.
@@ -540,13 +565,12 @@ public final class GuardService extends AccessibilityService implements Shield.H
         hitAt = 0;
         checkUp(s, d);
         if (linked) {
-            if (d.kind == Rules.Kind.LOCK) chatPass = true;
-            else if (chatPass) { chatPass = false; lastChat = -100000; }
+            if (d.kind == Rules.Kind.LOCK) { chatPass = true; passApp = s.app; }
+            else if (chatPass && (win == null || passApp.equals(s.app))) { chatPass = false; lastChat = -100000; }
         }
-        if (Rules.IG.equals(s.app) && (d.why.equals("messages") || d.why.equals("profile") || d.why.equals("Explore")
-                || d.why.equals("home feed") || d.why.equals("looking for stories") || d.why.equals("saved") || d.why.equals("Reels tab") || d.why.equals("chat"))) from = d.why.equals("chat") ? "messages" : d.why;
+        remember(s.app, d);
         // Leave the phone's own bars alone: the clock on top, back and home at the bottom.
-        if (d.kind != Rules.Kind.ALLOW && size.y > size.x) { int low = size.y - bar("navigation_bar_height"); d.top = Math.max(d.top, bar("status_bar_height")); d.bottom = Math.min(d.bottom, low); if (d.floor != null) d.floor[1] = Math.min(d.floor[1], low); }
+        keepOffBars(d);
         now = d; place = d.why;
         shieldTop = d.stripTop > 0 ? d.stripTop : d.top; shieldBottom = d.floor != null ? d.floor[1] : d.bottom;
         setGuard(d.guard);
@@ -566,7 +590,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // On the way out: a plain curtain fades in, the page changes behind it, and it fades out again.
         // The full cover only comes up if we are still stuck here after a moment.
         final boolean leaving = (d.jump != null || d.back || d.toTop != null) && t - whySince < GRACE;
-        if (d.kind == Rules.Kind.COVER && (!why.equals(lastWhy) || !shielded) && t - lastCount > 3000) {
+        if (d.kind == Rules.Kind.COVER && (!why.equals(lastWhy) || !shielded) && t - lastCount > 3000 && !beside.covers(winId)) {
             lastCount = t; store.count("feeds");
         }
         lastWhy = why;
@@ -588,8 +612,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // Walk out of the feed. After a few failed tries, stop pressing and just stay covered.
         if ((d.jump != null || d.back) && jumps < 4 && t - lastJump > 700 && t - whySince >= FADE) {
             lastJump = t; jumps++;
-            if (d.backFirst && jumps == 1 && !aside) performGlobalAction(GLOBAL_ACTION_BACK);
-            else if (d.jump == null || !click(d.jump)) { if ((d.back || jumps > 2) && !aside) performGlobalAction(GLOBAL_ACTION_BACK); }
+            if (d.backFirst && jumps == 1 && backIsOurs()) performGlobalAction(GLOBAL_ACTION_BACK);
+            else if (d.jump == null || !click(d.jump)) { if ((d.back || jumps > 2) && backIsOurs()) performGlobalAction(GLOBAL_ACTION_BACK); }
         }
         if (d.toTop != null) {
             // Give the page a moment to load, press Home once, and give up after a second and a half.
@@ -696,7 +720,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         boolean keys = false;
         AccessibilityWindowInfo mine = null;
         List<AccessibilityWindowInfo> all = getWindows();
+        boolean nobody = true;
         for (AccessibilityWindowInfo w : all) {
+            if (w.isFocused()) nobody = false;
             if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 Rect r = new Rect(); w.getBoundsInScreen(r);
                 if (r.height() > 200) { keyboard = r.top; keys = true; }
@@ -706,16 +732,22 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (keys && preTouch != 0 && !shielded) endPre("the keyboard came up");   // That tap was for the message box.
         if (all.isEmpty()) root = getRootInActiveWindow();
         aside = false;
+        Point now = new Point();
+        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(now);
+        size = now;
         if (root != null && (root.getPackageName() == null || Rules.appFor(root.getPackageName().toString()) == null))
-            for (AccessibilityWindowInfo w : all) {   // Split screen: they are using the other half, but the feed is still there to swipe.
+            // Split screen: they are using the other half, but the feed is still there to swipe. A browser only when there is no app to watch.
+            for (int turn = 0; turn < 2 && !aside; turn++) for (AccessibilityWindowInfo w : all) {
                 if (w == mine || w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || floating(w)) continue;
                 Rect r = new Rect(); w.getBoundsInScreen(r);
-                if (size.y == 0 || r.isEmpty() || fills(r) || r.height() < size.y / 5) continue;
+                if (r.isEmpty() || fills(r) || r.height() < size.y / 5) continue;
                 AccessibilityNodeInfo other = w.getRoot();
                 String app = other == null || other.getPackageName() == null ? null : Rules.appFor(other.getPackageName().toString());
-                if (app == null || Rules.WEB.equals(app) || !store.active(app)) continue;
+                if (app == null || Rules.WEB.equals(app) != (turn == 1) || !store.active(app)) continue;
                 root = other; mine = w; aside = true; break;
             }
+        // Both halves can hold a feed. When focus is just moving from one to the other there is no half in use at all.
+        if (root != null || nobody) beside.look(all, mine, keyboard);
         if (root == null || root.getPackageName() == null) {
             if (full && front != null) poke(400);   // Between two screens. Look again shortly.
             front = null;
@@ -729,11 +761,20 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (entered && Rules.IG.equals(app) && SystemClock.uptimeMillis() - lastChat < 6000) from = "";
         if (entered) { lastTouch = SystemClock.uptimeMillis(); if (Rules.players(app).length > 0) hurry(2500); }
         setFull(app != null);
-        if (app == null) { win = null; return null; }
-        Point now = new Point();
-        ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(now);
-        size = now;
-        win = smallWindow(all, mine, pkg);
+        if (app == null) { win = null; winId = -1; return null; }
+        int before = winId, id = mine == null ? -1 : mine.getId();
+        win = smallWindow(all, mine, pkg); winId = id; winRoot = root;
+        if (entered && win != null) endPre("the other half");
+        // What we know to be covered: by this lock or cover, or by the one that watched this half until now.
+        if (beside.covers(id)) return screen(app, pkg, root, id, all, win, keyboard, true, beside.top, beside.bottom, beside.guard);
+        boolean same = win == null || before == id || !entered;
+        return screen(app, pkg, root, id, all, win, keyboard, same && shielded, shieldTop, shieldBottom, same ? guard : null);
+    }
+
+    /** One window, the way the rules want it. Null when there is nothing in it to judge. */
+    private Rules.Screen screen(String app, String pkg, AccessibilityNodeInfo root, int id, List<AccessibilityWindowInfo> all, Rect w, int keyboard,
+                                boolean shielded, int shieldTop, int shieldBottom, int[] guard) {
+        String address = "";
         int barBottom = 0;
         boolean web = Rules.WEB.equals(app);
         if (web) {
@@ -746,9 +787,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 address = t == null || Rules.siteFor(t.toString()) == null ? "" : t.toString();
                 Rect r = new Rect(); bar.getBoundsInScreen(r);
                 if (bar.isVisibleToUser()) barBottom = r.bottom;
-            } else if (!pkg.equals(addressPkg)) address = "";
-            // No bar and same browser: it slid away while scrolling, so the last address still counts.
-            addressPkg = pkg;
+            } else address = lastAddress(id, pkg, all);
+            pages.put(id, new String[]{pkg, address}); lastPage = new String[]{pkg, address};
             if (address.isEmpty()) return null;
         }
 
@@ -758,7 +798,6 @@ public final class GuardService extends AccessibilityService implements Shield.H
         s.w = size.x; s.h = size.y;
         s.off.clear();
         for (String a : new String[]{Rules.IG, Rules.FB, Rules.X}) for (String part : Rules.parts(a)) if (!store.on(part)) s.off.add(part);
-        Rect w = win;
         if (w != null) {   // The rules think in whole screens, so give them this window as if it were one.
             s.x = w.left; s.y = w.top; s.w = w.width(); s.h = w.height();
             s.shieldTop -= s.y; s.shieldBottom -= s.y; s.barBottom -= s.y;
@@ -812,7 +851,22 @@ public final class GuardService extends AccessibilityService implements Shield.H
         try { return (Boolean) AccessibilityWindowInfo.class.getMethod("isInPictureInPictureMode").invoke(w); } catch (Exception e) { return false; }
     }
 
-    private String address = "", addressPkg = "";
+    /** Every browser window's own address, by window: {browser, address}. Two halves can show two different sites. */
+    private final java.util.HashMap<Integer, String[]> pages = new java.util.HashMap<Integer, String[]>();
+    private String[] lastPage = {"", ""};
+
+    /** The bar slid away while scrolling, so the last address of this window still counts. */
+    private String lastAddress(int id, String pkg, List<AccessibilityWindowInfo> all) {
+        java.util.HashSet<Integer> here = new java.util.HashSet<Integer>();
+        for (AccessibilityWindowInfo w : all) here.add(w.getId());
+        here.add(id);
+        pages.keySet().retainAll(here);
+        String[] was = pages.get(id);
+        if (was != null && was[0].equals(pkg)) return was[1];
+        // A new window of the same browser carries on with the page, unless its other window is the one we remember.
+        for (String[] p : pages.values()) if (p[0].equals(pkg)) return "";
+        return lastPage[0].equals(pkg) ? lastPage[1] : "";
+    }
 
     private static AccessibilityNodeInfo addressBar(AccessibilityNodeInfo root, String pkg) {
         for (String name : Rules.addressBar(pkg)) {
@@ -850,8 +904,30 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     @Override public void openMessages() {
         final Rules.Node n = now.messages;
-        if (now.backButton) { performGlobalAction(GLOBAL_ACTION_BACK); poke(200); return; }
+        if (now.backButton) { if (win == null) performGlobalAction(GLOBAL_ACTION_BACK); else backIn(winId, winRoot); poke(200); return; }
         scanner.post(new Runnable() { @Override public void run() { if (n != null) click(n); poke(80); } });
+    }
+
+    private boolean inUse(int id) {
+        for (AccessibilityWindowInfo w : getWindows()) if (w.getId() == id) return w.isFocused();
+        return false;
+    }
+
+    /** Android sends Back to the half in use. If that isn't the one we are looking at, don't press it. */
+    private boolean backIsOurs() { return !aside && (win == null || inUse(winId)); }
+
+    /**
+     * They pressed "Go back" on the cover over one half. A touch on our cover doesn't make that the half in use,
+     * but Android does so for anything we ask of the app in it, even something that changes nothing. Press Back only once it has.
+     */
+    private void backIn(final int id, final AccessibilityNodeInfo root) {
+        final long end = SystemClock.uptimeMillis() + 1200;
+        scanner.post(new Runnable() { boolean asked; @Override public void run() {
+            if (live == null || SystemClock.uptimeMillis() > end) return;
+            if (inUse(id)) { performGlobalAction(GLOBAL_ACTION_BACK); poke(200); return; }
+            if (!asked && root != null) { asked = true; root.performAction(AccessibilityNodeInfo.ACTION_CLEAR_SELECTION); }
+            scanner.postDelayed(this, 60);
+        } });
     }
 
     @Override public void leaveApp() { performGlobalAction(GLOBAL_ACTION_HOME); poke(200); }
@@ -899,6 +975,135 @@ public final class GuardService extends AccessibilityService implements Shield.H
         } });
     }
     private static final float OUTSIDE = 20000;
+
+    // ---------------------------------------------------------------- the other half
+
+    /**
+     * In split screen two apps are open at once. The rest of this class minds the one in use; this minds the one beside it,
+     * with the same rules and a cover of its own. A tap that goes through makes it the half in use, and then it is not ours anymore.
+     * Works on the scanner thread, apart from what a touch brings in.
+     */
+    private final class Beside implements Shield.Host {
+        final Shield shield = new Shield(GuardService.this, this);
+        boolean wanted;
+        private volatile boolean shielded;
+        private volatile Rules.Decision now = new Rules.Decision();
+        private volatile AccessibilityNodeInfo root;
+        private volatile int id = -1;
+        private volatile boolean stuck;
+        private int top, bottom, jumps;
+        private volatile int[] guard;
+        private String why = "";
+        private long since, lastJump, seen;
+
+        boolean covers(int window) { return shielded && window == id && window != -1; }
+
+        void look(List<AccessibilityWindowInfo> all, AccessibilityWindowInfo mine, int keyboard) {
+            Rect main = new Rect(); if (mine != null) mine.getBoundsInScreen(main);
+            CharSequence mainPkg = null;
+            ArrayList<Rect> above = new ArrayList<Rect>();   // Android lists them from front to back.
+            for (AccessibilityWindowInfo w : all) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || floating(w)) continue;
+                Rect r = new Rect(); w.getBoundsInScreen(r);
+                boolean hidden = false;   // A dialog or another app lies over it: a cover would lie over that too.
+                for (Rect a : above) hidden |= Rect.intersects(a, new Rect(r.left + 8, r.top + 8, r.right - 8, r.bottom - 8));
+                above.add(r);
+                if (hidden || w == mine || r.isEmpty() || fills(r) || r.height() < size.y / 5) continue;
+                AccessibilityNodeInfo top = w.getRoot();
+                if (top == null || top.getPackageName() == null) {   // Busy for a moment. Don't drop a cover over that.
+                    if (covers(w.getId()) && SystemClock.uptimeMillis() - seen < 800) { wanted = true; poke(100); return; }
+                    continue;
+                }
+                String pkg = top.getPackageName().toString(), app = Rules.appFor(pkg);
+                if (app == null || !store.active(app)) continue;
+                if (Rect.intersects(r, main)) {   // The app's own small window, over the app.
+                    if (mainPkg == null && mine.getRoot() != null) mainPkg = mine.getRoot().getPackageName();
+                    if (mainPkg == null || pkg.contentEquals(mainPkg)) continue;
+                }
+                if (judge(app, pkg, top, w.getId(), all, r, keyboard)) return;
+            }
+        }
+
+        private boolean judge(String app, String pkg, AccessibilityNodeInfo top, int window, List<AccessibilityWindowInfo> all, final Rect r, int keyboard) {
+            boolean ours = covers(window), theirs = !ours && GuardService.this.shielded && winId == window;   // Theirs: it was the half in use until just now.
+            final Rules.Screen s = screen(app, pkg, top, window, all, r, keyboard, ours || theirs, ours ? this.top : shieldTop, ours ? bottom : shieldBottom,
+                    window == id ? guard : winId == window ? GuardService.this.guard : null);
+            if (s == null || Rules.WEB.equals(app) && !active(Rules.siteFor(s.url))) return false;
+            boolean linked = Rules.YT.equals(app) || Rules.FB.equals(app);
+            if (linked) s.fromChat = fromChat(app);
+            s.noStories = true;   // Bringing those back takes a press on Home, and that would take over from the half in use.
+            s.inPlayer = xPlayer; s.xOwner = xOwner;
+            final Rules.Decision d = Rules.decide(s);
+            Rules.place(d, s.x, s.y);
+            if (Rules.X.equals(app)) player(app, d);
+            remember(app, d);
+            if (linked) {
+                if (d.kind == Rules.Kind.LOCK) { chatPass = true; passApp = app; }
+                else if (chatPass && passApp.equals(app)) { chatPass = false; lastChat = -100000; }
+            }
+            if (d.kind == Rules.Kind.ALLOW && d.guard == null) return false;
+            keepOffBars(d);
+            if (keyboard > 0 && keyboard > r.top) d.bottom = Math.min(d.bottom, keyboard);
+            if (d.kind != Rules.Kind.ALLOW && d.bottom - d.top < 60) return false;
+            long t = SystemClock.uptimeMillis();
+            if (window != id || !why.equals(app + d.why)) { why = app + d.why; since = t; jumps = 0; }
+            root = top; id = window; now = d; seen = t; wanted = true;
+            guard = d.guard;
+            final boolean on = d.kind != Rules.Kind.ALLOW;
+            shielded = on;
+            this.top = d.stripTop > 0 ? d.stripTop : d.top; bottom = d.floor != null ? d.floor[1] : d.bottom;
+            final String line = on ? line(app, d) : "", button = d.messages != null ? "Go to messages" : d.kind == Rules.Kind.COVER ? "Go back" : null;
+            ui.post(new Runnable() { @Override public void run() {
+                if (live == null || now != d) return;
+                shield.guard(d.guard);
+                if (!on) { off(); return; }
+                shield.loose = Rules.X.equals(s.app);
+                shield.frame(r.left, r.width());
+                shield.floor(d.floor, d.hole);
+                shield.strip(d.stripTop, d.top, d.row != null && !stuck);
+                shield.show(d.kind, d.top, d.bottom, "Tama na.", line, button, d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
+            } });
+            if (!on) return true;
+            // Pressing a tab makes this the half in use. So only a few times ever, and never while they type or while the other half is busy leaving a feed.
+            boolean leave = d.jump != null && jumps < 3 && !typing && GuardService.this.now.kind == Rules.Kind.ALLOW;
+            if (leave && t - lastJump > 700 && t - since >= FADE) { lastJump = t; jumps++; click(d.jump); }
+            poke(leave ? 200 : t - lastTouch > AWAKE ? 3000 : HEARTBEAT);
+            return true;
+        }
+
+        /** After each look: nothing here to block, so step away. */
+        void rest() {
+            if (wanted || !shielded && guard == null) return;
+            shielded = false; guard = null; now = new Rules.Decision();
+            ui.post(new Runnable() { @Override public void run() { if (!shielded && guard == null) { off(); shield.guard(null); } } });
+        }
+
+        private void off() { shield.hide(); shield.strip(0, 0, false); shield.floor(null, null); }
+
+        @Override public void openMessages() {
+            final Rules.Node n = now.messages;
+            if (n == null) { backIn(id, root); return; }
+            scanner.post(new Runnable() { @Override public void run() { click(n); poke(80); } });
+        }
+        @Override public void moveRow(final boolean forward) {
+            final Rules.Node row = now.row;
+            scanner.post(new Runnable() { @Override public void run() {
+                if (row != null && !((AccessibilityNodeInfo) row.ref).performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) stuck = forward;
+            } });
+        }
+        @Override public boolean floorTap(float x, float y) {
+            int[] g = guard;
+            if (g == null || x < g[0] || x > g[2] || y < g[1] || y > g[3]) return false;
+            guardTapped(); return true;
+        }
+        @Override public void guardTapped() { GuardService.this.guardTapped(); }
+        @Override public void leaveApp() { GuardService.this.leaveApp(); }
+        @Override public void swipeBlocked() { GuardService.this.swipeBlocked(); }
+        @Override public void touched() { }
+        @Override public void stripTap() { }
+        @Override public void touch(float x, float y, float toX, float toY, long ms) { GuardService.this.touch(x, y, toX, toY, ms); }
+        @Override public void letGo(float x, float y) { }
+    }
 
     // ---------------------------------------------------------------- "something slipped through"
 

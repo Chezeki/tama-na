@@ -20,7 +20,7 @@ public class Fake extends Activity {
 
     @Override protected void onCreate(Bundle b) { super.onCreate(b); setContentView(new FrameLayout(this)); findViewById(android.R.id.content).post(new Runnable() { @Override public void run() { size(); show(getIntent()); } }); }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); getWindow().getDecorView().postDelayed(new Runnable() { @Override public void run() { size(); go(at); } }, 400); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); size(); show(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); size(); show(i); }
     void size() { android.graphics.Point p = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getSize(p); W = p.x; H = p.y; View c = findViewById(android.R.id.content); if (c != null && c.getHeight() > 0) { W = c.getWidth(); H = c.getHeight(); } dp = getResources().getDisplayMetrics().density; }
     void show(Intent i) { jank = i.getIntExtra("jank", 700); controls = i.getIntExtra("bare", 0) == 0; String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
 
@@ -45,7 +45,7 @@ public class Fake extends Activity {
     void go(String s) {
         at = s; log("SCREEN " + s);
         root = new FrameLayout(this); root.setBackgroundColor(Color.WHITE);
-        if (getPackageName().contains("twitter")) x(s); else insta(s);
+        if (getPackageName().contains("browser")) web(s); else if (getPackageName().contains("twitter")) x(s); else insta(s);
         setContentView(root);
         final FrameLayout r = root;
         r.post(new Runnable() { @Override public void run() { int[] p = new int[2]; r.getLocationOnScreen(p); log("ORIGIN " + p[0] + " " + p[1] + " " + r.getWidth() + " " + r.getHeight()); } });
@@ -53,7 +53,7 @@ public class Fake extends Activity {
 
     @Override public void onBackPressed() {
         log("BACK from " + at);
-        if (at.equals("reel")) go("chat"); else if (at.equals("clip")) go("marks"); else if (at.equals("chat") || at.equals("results")) go("inbox"); else super.onBackPressed();
+        if (getPackageName().contains("browser") && !at.equals("example.org")) go("example.org"); else if (at.equals("reel")) go("chat"); else if (at.equals("clip")) go("marks"); else if (at.equals("chat") || at.equals("results")) go("inbox"); else super.onBackPressed();
     }
 
     void insta(String s) {
@@ -93,6 +93,15 @@ public class Fake extends Activity {
         for (int i = 0; i < 5; i++) { View v = put(t, text(all[i][1], 0xFFAAAAAA), all[i][0], i * one, 0, one, tabs); v.setSelected(all[i][1].equals(s) || s.equals("results") && i == 3); tap(v, "tab " + all[i][1], to(all[i][1])); }
     }
 
+    /** A browser: an address bar and a long page. The screen is the address. With "slide" the bar leaves after that many milliseconds. */
+    void web(String url) {
+        int bar = (int) (56 * dp); boolean brave = getPackageName().contains("brave"); final String name = brave ? "BRAVE" : "OPERA";
+        put(root, scroller(name, 40), null, 0, bar, W, H - bar);
+        final View b = tap(put(root, text(url, 0xFFEEEEEE), brave ? "url_bar" : "url_field", 0, 0, W, bar), "address " + name, null);
+        long ms = getIntent().getIntExtra("slide", 0);
+        if (ms > 0) b.postDelayed(new Runnable() { @Override public void run() { root.removeView(b); log("SLID " + name); } }, ms);
+    }
+
     /** X has no names on its parts, apart from the video itself. */
     void x(String s) {
         int bar = (int) (56 * dp);
@@ -113,7 +122,7 @@ public class Fake extends Activity {
     }
 
     ScrollView scroller(final String name, int rows) {
-        ScrollView v = new ScrollView(this) { int last; @Override protected void onScrollChanged(int l, int t, int ol, int ot) { super.onScrollChanged(l, t, ol, ot); if (Math.abs(t - last) > 60 * dp) { last = t; log(name + " " + t); } } };
+        ScrollView v = new ScrollView(this) { int last; @Override public CharSequence getAccessibilityClassName() { return name.equals("BRAVE") || name.equals("OPERA") ? "android.webkit.WebView" : super.getAccessibilityClassName(); } @Override protected void onScrollChanged(int l, int t, int ol, int ot) { super.onScrollChanged(l, t, ol, ot); if (Math.abs(t - last) > 60 * dp) { last = t; log(name + " " + t); } } };
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); v.addView(l);
         for (int i = 0; i < rows; i++) put(l, text("post " + i, i % 2 == 0 ? 0xFFDDEEFF : 0xFFFFEEDD), null, 0, 0, W, (int) (300 * dp));
         return v;
