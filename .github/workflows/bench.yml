@@ -37,7 +37,9 @@ jobs:
             {"api": 34, "part": "reels"},
             {"api": 36, "part": "reels"},
             {"api": 34, "part": "split"},
-            {"api": 36, "part": "split"}
+            {"api": 36, "part": "split"},
+            {"api": 26, "part": "typing"},
+            {"api": 36, "part": "typing"}
           ]
           END
           echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT

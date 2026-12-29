@@ -95,17 +95,18 @@ def shade():
     sh("cmd statusbar collapse"); time.sleep(.5); clear(); Touch().up().wait(250).up().wait(900).go(); row("shade closed again: reels that slipped through", logs()[:4], pages(logs()) == 0)
     home(); open_(IG, "home"); sh("input keyevent 187"); time.sleep(1.5); shot("recents"); row("recent apps: our windows in the way", ours(), not ours()); home()
 
+def keyboard(): return "mInputShown=true" in sh("dumpsys input_method")
 def typing():
     sh("settings put secure show_ime_with_hard_keyboard 1"); out = {}
     for on in (False, True):
         guard(on); time.sleep(3); got = []
         for wait in (600, 600, 900, 900, 1500, 1500, 2500, 2500):
-            home(); sh(f"am force-stop {IG}")   # Start clean: right after another try, the letters often went missing even without us.
-            open_(IG, "chat"); time.sleep(.6); clear(); y = H - BAR / 2; kb = H - 150 * DP
+            home(); before = keyboard(); sh(f"am force-stop {IG}"); clear()
+            open_(IG, "chat", 700, "--ei touches 1"); time.sleep(.6); o = [x for x in logs() if "ORIGIN" in x]; ready = keyboard(); clear(); y = H - BAR / 2; kb = H - 150 * DP
             t = Touch().tap(W * .5, y).wait(wait)
             for i in range(10): t.tap(W * (.15 + .07 * i), kb, 45).wait(75)
             t.wait(900).go(); l = [x for x in logs() if "TYPED" in x]; n = int(l[-1].split("TYPED ")[1].split(" ")[0]) if l else 0; got.append(n)
-            if on and n < 9: print("   lost letters", wait, n, why())
+            print("   TEMP", on, wait, n, "kb", before, ready, keyboard(), "origin", o, "H", H, "where", where(IG), "hand", len(hand()), hand()[:3], sh("dumpsys window | grep mCurrentFocus").strip()); shot(f"typing-{on}-{len(got)}")
         out[on] = got
     row("typing 10 letters fast after tapping the message box: letters without us, and with us", (out[False], out[True]), sum(out[True]) >= sum(out[False]) - 4)
 
@@ -184,7 +185,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((taps,) if os.environ.get("PART") == "basics" else (typing,) if os.environ.get("PART") == "typing" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine"); [print("  NOT TESTED:", *s) for s in d.skips]
 go()
