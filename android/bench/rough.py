@@ -143,13 +143,18 @@ def basics():
 
 def cold():
     """The very first reel after the phone starts. Later ones are easier: Android has everything ready by then."""
-    guard(False); sh(f"am force-stop {ME}"); time.sleep(1); guard(); time.sleep(4); home(); open_(IG, "chat", 0, "--ei touches 1"); time.sleep(1); clear()
-    t = Touch().tap(*d.REEL).wait(150)
-    for _ in range(3): t.up().wait(220)
-    t.wait(1500).go(); l = logs(); raw = sh("logcat -d -v uptime"); open("out/cold.txt", "w").write(raw)
-    for x in raw.splitlines():
-        if re.search(r" (BENCH|TIME|HAND|WHY) *: ", x): print("   ", x.split(None, 4)[-1][:150])
-    row("the first reel after the phone starts: reels that slipped through", pages(l) if has(l, "SCREEN reel") else "never opened", has(l, "SCREEN reel") > 0 and pages(l) == 0)
+    got = []
+    for k in range(6):
+        if k:
+            sh("stop; sleep 2; start"); time.sleep(5); sh('while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 1; done', 200)
+            time.sleep(12); sh("input keyevent 82"); time.sleep(1)
+        guard(False); time.sleep(.5); sh(f"am force-stop {ME}"); time.sleep(1); guard(); time.sleep(4); home(); open_(IG, "chat", 0, "--ei touches 1"); time.sleep(1.5); clear()
+        t = Touch().tap(*d.REEL).wait(150)
+        for _ in range(3): t.up().wait(220)
+        t.wait(1500).go(); l = logs(); got.append(pages(l) if has(l, "SCREEN reel") else "never opened")
+        print("   == start", k, "slipped", got[-1])
+        for x in sh("logcat -d -v brief -s BENCH:I TIME:I HAND:I WHY:I").splitlines()[:44]: print("   ", re.sub(r"\( *\d+\)", "", x)[:120])
+    row("the first reel after the phone starts: reels that slipped through", got, set(got) == {0})
 
 def ending():
     now = int(sh("date +%s")) * 1000; day = (now - 14400000) // 86400000 * 86400000 + 14400000
