@@ -21,7 +21,7 @@ Play Protect may block the install, because scam apps ask for the same access. P
 
 ## When something slips through
 
-In the app, open **Fix a problem** and tap **Capture a screen**, open the screen that got through, tap the yellow button and share the report. It lists positions and button names, not your messages or captions.
+In the app, open **Fix a problem** and tap **Capture a screen**, open the screen that got through, tap the yellow button and share the report. It lists positions, button names, and your phone's model and language, not your messages or captions.
 
 The fix usually goes in `android/src/ph/tamana/app/Rules.java`, with a matching screen in `android/test/RulesTest.java`. For computers, look at `pc/rules.js` and `pc/hide.css`.
 

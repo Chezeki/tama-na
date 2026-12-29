@@ -852,6 +852,59 @@ public final class Rules {
     /** A number with a real word next to it. "12 mil" and "3 rb" are only numbers. */
     private static final Pattern COUNT = Pattern.compile("[\\p{Nd}.,\\u00A0\\u202F ]*\\p{Nd}[.\\u00A0\\u202F ]*(?:(?:mil|mi|mln|mio|tys|tsd|тыс|млн|тис|nghìn|triệu|ribu|juta|rb|jt|bin|k|m|b|n|tr|万|萬|만|천|พัน|หมื่น|แสน|ล้าน|हज़ार|लाख|ألف|مليون)(?!\\p{L})\\.?[\\u00A0\\u202F ]*)?(?:([\\u3040-\\u30FF\\u3400-\\u9FFF\\uAC00-\\uD7AF ]{2,})|(?!(?:nghìn|triệu|ribu|juta|หมื่น|ล้าน|हज़ार|مليون)$)(\\p{L}[\\p{L}\\p{M}' ]{3,}))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    // ---------------------------------------------------------------- for reports
+
+    /** What a label means, in English words of our own. Empty when we don't know it. Never gives back any of the label itself. */
+    static List<String> meanings(String v) {
+        List<String> out = new ArrayList<String>();
+        if (v.trim().length() > 40) return out;   // Longer than any button. Someone may have written this.
+        String[] names = {"home", "explore", "notifications", "messages", "inbox", "profile", "bookmarks or history", "settings", "edit profile", "post"};
+        String[][] lists = {HOME, EXPLORE, NOTIFICATIONS, CHATS_WORDS, INBOX, PROFILE, BOOKMARKS, SETTINGS, EDIT_PROFILE, POST};
+        for (int i = 0; i < names.length; i++) if (word(v, lists[i])) out.add(names[i]);
+        for (String[] f : FOLLOWS) if (word(v, f)) { out.add("following or followers"); break; }
+        if (word(v, WEB_FEED)) out.add("a feed");
+        if (REELS.matcher(v.trim()).find()) out.add("reels");
+        else if (VIDEOS.matcher(v.trim()).find()) out.add("video");
+        if (STORY.matcher(v).find()) out.add("story");
+        return out;
+    }
+
+    /** What the rules make of a screen, for a report. Only places, numbers and words of our own. */
+    static List<String> explain(Screen s) {
+        List<String> out = new ArrayList<String>();
+        Rules r = new Rules(s);
+        r.tell(out, "top buttons", r.row(0, s.h * 22 / 100));
+        r.tell(out, "bottom buttons", r.bottomRow());
+        if (X.equals(s.app)) {
+            XBar x = r.xBar();
+            Node lit = null;
+            out.add("X messages button: " + r.spot(x.chats));
+            for (int i = 0; i < x.feeds.size(); i++) { out.add("X feed button, " + x.parts.get(i) + ": " + r.spot(x.feeds.get(i))); if (r.isSelected(x.feeds.get(i))) lit = x.feeds.get(i); }
+            out.add("X buttons read by place: " + x.foreign + ", player: " + r.xPlayer() + ", follower counts: " + r.counts() + ", back button and title: " + (lit != null && r.openedPage(lit)));
+        } else if (TT.equals(s.app)) {
+            Node[] t = r.ttTabs();
+            out.add("TikTok home: " + r.spot(t[0])); out.add("TikTok inbox: " + r.spot(t[1])); out.add("TikTok profile: " + r.spot(t[2]));
+        } else if (FB.equals(s.app)) {
+            for (java.util.Map.Entry<Node, Integer> e : r.fbTabs().entrySet()) out.add("Facebook numbered button" + (e.getValue() == 1 ? ", the first: " : ": ") + r.spot(e.getKey()));
+            Node[] icons = r.fbIcons();
+            if (icons != null) { out.add("Facebook home by place: " + r.spot(icons[0])); out.add("Facebook lit button by place: " + r.spot(icons[1])); }
+        }
+        out.add("stories row ends at: " + r.trayBottom());
+        return out;
+    }
+
+    private void tell(List<String> out, String what, List<Node> row) {
+        if (row.isEmpty()) { out.add(what + ": no clear row"); return; }
+        out.add(what + ": " + row.size());
+        for (int i = 0; i < row.size(); i++) out.add("  " + (i + 1) + " " + spot(row.get(i)));
+    }
+
+    private String spot(Node n) {
+        if (n == null) return "not found";
+        String v = name(n);
+        return "[" + n.l + "," + n.t + "," + n.r + "," + n.b + "]" + (isSelected(n) ? " lit" : "") + (v.isEmpty() ? " no label" : " " + ScreenMap.safe(v));
+    }
+
     // ---------------------------------------------------------------- finding things
 
     private boolean big(Node n) { return n.w() > s.w * 0.9 && n.h() > s.h * 0.72; }

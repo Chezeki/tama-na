@@ -1,5 +1,6 @@
 import ph.tamana.app.Rules;
 import ph.tamana.app.Rules.*;
+import ph.tamana.app.ScreenMap;
 import ph.tamana.app.ScrollTime;
 import java.util.*;
 
@@ -28,7 +29,7 @@ public class FuzzTest {
                 if (!s.nodes.isEmpty() && r.nextBoolean()) x.parent = s.nodes.get(r.nextInt(s.nodes.size())); if (x.parent != null && x.cls.endsWith("WebView")) x.cls = "";   // Pages never sit inside pages.
                 s.nodes.add(x);
             }
-            Decision d; try { d = Rules.decide(s); Rules.knows(s, d); if (s.app.equals("browser")) Rules.pageNeeded(s); } catch (RuntimeException e) { throw new IllegalStateException("screen " + i + " of " + s.app, e); }
+            Decision d; try { d = Rules.decide(s); Rules.knows(s, d); ScreenMap.write(s); if (s.app.equals("browser")) Rules.pageNeeded(s); } catch (RuntimeException e) { throw new IllegalStateException("screen " + i + " of " + s.app, e); }
             if (s.app.equals("browser") && Rules.pageNeeded(s) < 2) {   // The app skips reading these pages. That must never change the answer.
                 int need = Rules.pageNeeded(s); List<Node> all = s.nodes, kept = new ArrayList<>();
                 for (Node x : all) { boolean in = false; for (Node q = x.parent; q != null; q = q.parent) in |= q.cls.endsWith("WebView"); if (need == 1 && !in) kept.add(x); }

@@ -61,9 +61,9 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends aapt apksigner dalvik-exchange zipalign libandroid-23-java android-sdk-platform-23 android-framework-res
       - name: Build
         run: |
-          [ "${{ matrix.code || inputs.code }}" != old ] || { git fetch -q --depth 1 origin main; git checkout FETCH_HEAD -- android/src android/test; }
+          [ "${{ matrix.code || inputs.code }}" != old ] || { git fetch -q --depth 1 origin main; rm -rf android/src android/test; git checkout FETCH_HEAD -- android/src android/test android/build.sh; }
           VARIANT=${{ matrix.variant }} android/bench/build.sh
-          git fetch -q --depth 1 origin tag v2.2.5 && git checkout FETCH_HEAD -- android/src android/assets android/test android/res android/AndroidManifest.xml android/build.sh && rm -f android/test/FuzzTest.java
+          git fetch -q --depth 1 origin tag v2.2.5 && rm -rf android/src android/test && git checkout FETCH_HEAD -- android/src android/assets android/test android/res android/AndroidManifest.xml android/build.sh
           cp android/bench/out/tamana.apk /tmp/new.apk; android/bench/build.sh; mv android/bench/out/tamana.apk android/bench/out/old.apk; mv /tmp/new.apk android/bench/out/tamana.apk
       - name: Start the phone
         run: |
