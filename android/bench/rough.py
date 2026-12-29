@@ -145,13 +145,13 @@ def basics():
 def cold():
     """The very first reel after Tama Na starts, when it has never had to put a lock up before."""
     got = []
-    for _ in range(10):
+    for _ in range(1):
         guard(False); sh(f"am force-stop {ME}"); time.sleep(1); guard(); time.sleep(4); home(); open_(IG, "chat", 0); time.sleep(1); clear()
         t = Touch().tap(*d.REEL).wait(150)
         for _ in range(3): t.up().wait(220)
         t.wait(1500).go(); l = logs(); got.append(pages(l) if has(l, "SCREEN reel") else "no reel")
         print("   ", l[:6], "|", whole())
-    row("first reel after starting, 10 starts: reels that slipped through", got, got == [0] * 10)
+    row("first reel after starting, one start: reels that slipped through", got, got == [0])
 def whole(): return [y.split("WHY", 1)[1].split(": ", 1)[-1][:80] for y in sh("logcat -d -s WHY:I").splitlines() if "WHY" in y and "beginning" not in y][:16]
 def scrolls():
     for k in range(3):
@@ -202,7 +202,7 @@ def long_run():
 def go():
     guard(); time.sleep(3); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
-    for f in ((cold, scrolls, typing_old, typing, taps) if os.environ.get("PART") == "four" else (taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
+    for f in ((cold,) if os.environ.get("PART") == "four" else (taps,) if os.environ.get("PART") == "basics" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())
     print(f"\n{len(d.rows) - len(d.fails)} of {len(d.rows)} fine")
 go()

@@ -96,6 +96,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         fastThread = new HandlerThread("probe", android.os.Process.THREAD_PRIORITY_DISPLAY); fastThread.start();
         fast = new Handler(fastThread.getLooper());
         shield.watch(true);
+        shield.warm();
         power = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);

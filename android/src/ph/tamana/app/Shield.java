@@ -152,6 +152,18 @@ final class Shield {
 
     void closeCard() { if (card != null) { drop(card); card = null; } }
 
+    /**
+     * The first lock after a phone starts can take Android long enough for a swipe to get past it.
+     * So put one up when nobody is waiting for it. It is see-through and every touch goes past it.
+     */
+    void warm() {
+        final Lock v = new Lock(svc, "", false);
+        v.own = params(wide(), WindowManager.LayoutParams.MATCH_PARENT, 0, 0);
+        v.own.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.addView(v, v.own); } catch (RuntimeException e) { return; }
+        ui.postDelayed(new Runnable() { @Override public void run() { drop(v); } }, 500);
+    }
+
     private View watcher;
 
     /** One invisible pixel that hears that a touch happened somewhere, but not where or on what. */
