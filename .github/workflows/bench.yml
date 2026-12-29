@@ -16,17 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 36, part: basics, code: old}
-          - {api: 34, part: basics, code: old}
-          - {api: 36, part: rough}
-          - {api: 34, part: rough}
-          - {api: 30, part: rough}
-          - {api: 26, part: rough}
-          - {api: 34, part: rest}
-          - {api: 36, part: rest}
-          - {api: 34, part: reels}
-          - {api: 36, part: reels}
+        include: [{api: 36, part: four}, {api: 34, part: four}]
     steps:
       - uses: actions/checkout@v4
       - name: Install tools

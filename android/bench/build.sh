@@ -17,6 +17,7 @@ done
 # A copy that also writes its own notes to the log, so a leak can be explained.
 rm -rf out/app; mkdir -p out/app; cp -r ../src ../assets ../res ../test ../AndroidManifest.xml ../build.sh out/app/
 sed -i 's|    private void note(String what) {|&\n        android.util.Log.i("WHY", SystemClock.uptimeMillis() - lastTouch + " ms after touch, on " + place + ": " + what);|' out/app/src/ph/tamana/app/GuardService.java
+sed -i -e 's|^    void show(Rules.Kind k, int top.*{|&\n        android.util.Log.i("WHY", SystemClock.uptimeMillis() + " asked for a " + k);|' -e 's|            if (view == null .. view.getHeight() == 0) return;|&\n            android.util.Log.i("WHY", SystemClock.uptimeMillis() + " it is up");|' out/app/src/ph/tamana/app/Shield.java
 [ "$VARIANT" != nowatch ] || sed -i 's|if (on == (watcher != null)) return;|if (true) return;|' out/app/src/ph/tamana/app/Shield.java
 [ "$VARIANT" != nopre ] || sed -i 's|    private void preLock(final long touch, String why) {|&\n        if (touch > 0) return;|' out/app/src/ph/tamana/app/GuardService.java
 out/app/build.sh | tail -3; cp out/app/out/TamaNa.apk out/tamana.apk; ls out/*.apk
