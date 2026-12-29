@@ -178,7 +178,7 @@ final class Shield {
     void cancelTouch() {
         if (!(view instanceof Lock)) return;
         final Lock v = (Lock) view;
-        if (EDGE > 0) { felt = false; host.letGo(frameLeft + EDGE / 2f, wantTop + wantHeight / 2f); return; }
+        if (EDGE > 0) { felt = false; host.letGo(frameLeft, wantTop + wantHeight / 2f); return; }
         final float gx = frameLeft + 24 * dp, gy = wantTop + wantHeight / 2f;
         v.ghostX = gx; v.ghostY = gy; v.ghostUntil = SystemClock.uptimeMillis() + 400;
         v.post(new Runnable() { @Override public void run() {
