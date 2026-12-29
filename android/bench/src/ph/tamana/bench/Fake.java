@@ -22,11 +22,11 @@ public class Fake extends Activity {
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); getWindow().getDecorView().postDelayed(new Runnable() { @Override public void run() { size(); go(at); } }, 400); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); size(); show(i); }
     void size() { android.graphics.Point p = new android.graphics.Point(); getWindowManager().getDefaultDisplay().getSize(p); W = p.x; H = p.y; View c = findViewById(android.R.id.content); if (c != null && c.getHeight() > 0) { W = c.getWidth(); H = c.getHeight(); } dp = getResources().getDisplayMetrics().density; }
-    void show(Intent i) { jank = i.getIntExtra("jank", 700); controls = i.getIntExtra("bare", 0) == 0; String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
+    void show(Intent i) { jank = i.getIntExtra("jank", 700); touches = i.getIntExtra("touches", 0) == 1; controls = i.getIntExtra("bare", 0) == 0; String s = i.getStringExtra("screen"); go(s == null ? "home" : s); }
 
-    long moves; @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    long moves; boolean touches; @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int a = e.getActionMasked(); if (a == 0) moves = 0; if (a == 2) moves++; boolean r = super.dispatchTouchEvent(e);
-        if (a != 2 && getIntent().getIntExtra("touches", 0) == 1) Log.i("HAND", SystemClock.uptimeMillis() + " from " + e.getEventTime() + " " + (a == 0 ? "down" : a == 1 ? "up" : a == 3 ? "CANCEL" : "" + a) + " moves " + moves + " y " + (int) e.getRawY() + " after " + (e.getEventTime() - e.getDownTime()));
+        if (a != 2 && touches) Log.i("HAND", SystemClock.uptimeMillis() + " from " + e.getEventTime() + " " + (a == 0 ? "down" : a == 1 ? "up" : a == 3 ? "CANCEL" : "" + a) + " moves " + moves + " y " + (int) e.getRawY() + " after " + (e.getEventTime() - e.getDownTime()));
         return r;
     }
 

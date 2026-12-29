@@ -32,6 +32,8 @@ final class Shield {
         boolean floorTap(float x, float y);
         void stripTap();
         void touch(float x, float y, float toX, float toY, long ms);
+        /** Take a finger that is already down away from the app, by touching the app itself at this spot. */
+        void letGo(float x, float y);
     }
 
     static final int INK = 0xFF1B1A17, MANGO = 0xFFFFC22E, CREAM = 0xFFFFF6DF, RED = 0xFFE5383B;
@@ -176,12 +178,21 @@ final class Shield {
     void cancelTouch() {
         if (!(view instanceof Lock)) return;
         final Lock v = (Lock) view;
+        if (EDGE > 0) { felt = false; host.letGo(frameLeft + EDGE / 2f, wantTop + wantHeight / 2f); return; }
         final float gx = frameLeft + 24 * dp, gy = wantTop + wantHeight / 2f;
         v.ghostX = gx; v.ghostY = gy; v.ghostUntil = SystemClock.uptimeMillis() + 400;
         v.post(new Runnable() { @Override public void run() {
             v.postDelayed(new Runnable() { @Override public void run() { if (view == v) host.touch(gx, gy, gx, gy, 20); } }, 40);
         } });
     }
+
+    /**
+     * Since Android 15 a touch on our own lock no longer takes the finger away from the app: only a touch on the app does.
+     * So there the lock leaves this one column of pixels at the left edge free, for our own touch to reach the app.
+     */
+    private static final int EDGE = android.os.Build.VERSION.SDK_INT >= 35 ? 1 : 0;
+    /** A real finger has landed on the lock, so it works and nothing needs taking away anymore. */
+    volatile boolean felt;
 
     private Lock strip;
     private int stripTop, stripBottom;
@@ -290,7 +301,7 @@ final class Shield {
         curtain = title.isEmpty(); faded = false;
         kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
-        lp = params(wide(), height, frameLeft, top);
+        lp = params(wide(), height, frameLeft + (view instanceof Lock ? EDGE : 0), top);
         if (view instanceof Lock) ((Lock) view).own = lp;
         // Ease in. A hard cut to a dark screen feels like a jumpscare.
         if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(title.isEmpty() ? 120 : 220).start(); }
@@ -430,6 +441,7 @@ final class Shield {
                 if (retry) { retry = false; pass(this, sentX, sentY, sentX, sentY, 30); }
             }
             if (ghost) return true;
+            felt = true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     x = e.getRawX(); y = e.getRawY(); at = e.getEventTime(); moved = many = across = false; break;

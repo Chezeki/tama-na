@@ -862,7 +862,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private java.lang.reflect.Method addStroke, build, dispatch;
 
     /** dispatchGesture arrived in Android 7, after the SDK this is compiled with, hence the reflection. Looked up once. */
-    @Override public void touch(float x, float y, float toX, float toY, long ms) {
+    @Override public synchronized void touch(float x, float y, float toX, float toY, long ms) {
         if (toX != x) lastAcross = SystemClock.uptimeMillis();
         try {
             Path path = new Path(); path.moveTo(x, y);
@@ -881,6 +881,24 @@ public final class GuardService extends AccessibilityService implements Shield.H
             dispatch.invoke(this, build.invoke(b), null, null);
         } catch (Exception e) { fail(e); }
     }
+
+    private static final int AGAIN = 40, LONGEST = 400;
+
+    /**
+     * A lock can take a few tenths of a second before it feels anything, and a swipe that starts before that belongs to the app.
+     * So keep taking it away until the lock works. Each touch of ours is cut short by the next one, and the last one by a touch
+     * beside the screen, so the app never sees a whole tap.
+     */
+    @Override public void letGo(final float x, final float y) {
+        final long end = SystemClock.uptimeMillis() + LONGEST;
+        fast.post(new Runnable() { @Override public void run() {
+            if (live == null) return;
+            if (!shielded || shield.felt || SystemClock.uptimeMillis() > end) { touch(OUTSIDE, y, OUTSIDE, y, 10); return; }
+            touch(x, y, x, y, 300);
+            fast.postDelayed(this, AGAIN);
+        } });
+    }
+    private static final float OUTSIDE = 20000;
 
     // ---------------------------------------------------------------- "something slipped through"
 
