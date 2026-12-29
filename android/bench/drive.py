@@ -54,6 +54,9 @@ def cpu(who=ME):
     f = sh(f"cat /proc/{pid}/stat").rsplit(")", 1)[-1].split()
     return (int(f[11]) + int(f[12])) * 10
 def windows(): return len(set(re.findall(r"Window\{(\w+) \w+ Tama Na\}", sh("dumpsys window windows"))))
+def ours():
+    """Each of our windows: its size, place and whether it is showing. Says what was left behind, not just how many."""
+    return [(re.findall(r"\(\d+,\d+\)\(\w+x\w+\)", b) or ["?"])[0] + (" showing" if "isVisible=true" in b else "") for b in re.split(r"\n  Window #", sh("dumpsys window windows"))[1:] if re.match(r"\d+ Window\{\w+ \w+ Tama Na\}", b)]
 def shot(n): sh(f"screencap -p /data/local/tmp/s.png"); subprocess.run(["adb", "pull", "/data/local/tmp/s.png", f"out/{n}.png"], capture_output=True)
 
 BAR = 56 * DP
@@ -64,6 +67,19 @@ def origin():   # Ask on the second opening: on a cold start the bars along the 
     global H, TOP
     for x in logs():
         if "ORIGIN" in x: _, _, y, _, h = x.split(" ")[-5:]; TOP = int(y); H = TOP + int(h)
+def abuse(rounds=8):
+    """TEMP: random taps, then what is left on the home screen, and for how long."""
+    for i in range(rounds):
+        sh(f"am force-stop {ME}; rm /data/data/{ME}/shared_prefs/tamana.xml"); sh("settings put secure enabled_accessibility_services x/y; sleep 1; settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService"); time.sleep(4); clear()   # As in the full run.
+        for pkg in (IG, X): open_(pkg, "home"); sh(f"monkey -p {pkg} --throttle 40 --pct-syskeys 0 --pct-majornav 5 --pct-nav 0 -s 7 1500 2>&1", 240)
+        home(); time.sleep(3); n = windows(); o = ours() if n else ""; why = [y.split("WHY", 1)[1][:110] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y][-4:] if n else ""
+        row(f"round {i}: windows left behind", (n, o, why, sh("dumpsys window | grep mCurrentFocus").strip()[-90:]), n == 0)
+        if n:
+            shot(f"left-{i}")
+            for k in range(14):
+                time.sleep(2)
+                if not windows(): break
+            print("   gone after about", 3 + (k + 1) * 2, "s", ours())
 def main():
     print(f"screen {W}x{H}, {DP} px per dp, service: {sh('settings get secure enabled_accessibility_services').strip()}")
     open_(IG, "chat"); clear(); open_(IG, "chat"); origin(); print("origin", TOP, H)
@@ -185,7 +201,7 @@ def main():
     # 9. Abuse, then see if anything is left behind.
     for pkg in (IG, X):
         open_(pkg, "home"); o = sh(f"monkey -p {pkg} --throttle 40 --pct-syskeys 0 --pct-majornav 5 --pct-nav 0 -s 7 1500 2>&1", 240); print("  ", pkg, "monkey:", o.strip().splitlines()[-1] if o.strip() else "?")
-    home(); time.sleep(3); row("windows left behind on the home screen", windows(), windows() == 0)
+    home(); time.sleep(3); n = windows(); row("windows left behind on the home screen", (n, ours() if n else ""), n == 0)
     crash = [l for l in sh("logcat -d -b crash").splitlines() if ME in l]; row("crashes", crash[:3], not crash)
     p = sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml"); e = re.findall(r'name="error">(.*?)</string>', p, re.S); row("swallowed errors", e[0][:900] if e else "none", not e)
     sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); row("windows left after switching it off", windows(), windows() == 0)
@@ -196,4 +212,4 @@ def finish():
     f = os.environ.get("GITHUB_STEP_SUMMARY")
     if f: open(f, "a").write(f"{len(rows) - len(fails)} of {len(rows)} fine\n" + "".join(f"- FAILED: {x}\n" for x in fails) + "".join(f"- NOT TESTED: {n}: {why}\n" for n, why in skips))
     if fails or not rows: sys.exit(f"{len(fails)} of {len(rows)} checks failed: " + "; ".join(fails))
-if __name__ == "__main__": main(); finish()
+if __name__ == "__main__": (abuse if os.environ.get("PART") == "abuse" else main)(); finish()
