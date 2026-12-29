@@ -181,10 +181,10 @@ public final class Rules {
         if (!blank(d)) return true;
         Rules r = new Rules(s);
         if (IG.equals(s.app)) return r.any("tab_bar", "feed_tab", "direct_tab");
-        if (YT.equals(s.app)) return r.any("pivot_bar") || r.bottomTab("Home") != null;
-        if (TT.equals(s.app)) return r.bottomTab("Inbox") != null || r.bottomTab("Profile") != null;
-        if (X.equals(s.app)) return r.xTab(X_CHATS) != null || r.xTab(X_FEEDS) != null;
-        if (FB.equals(s.app)) for (Node n : s.nodes) if (r.onScreen(n) && TAB.matcher(n.desc.trim()).find()) return true;
+        if (YT.equals(s.app)) return r.any("pivot_bar") || r.tab(HOME, "Home") != null;
+        if (TT.equals(s.app)) { Node[] t = r.ttTabs(); return t[1] != null || t[2] != null; }
+        if (X.equals(s.app)) { XBar x = r.xBar(); return x.chats != null || !x.feeds.isEmpty(); }
+        if (FB.equals(s.app)) return !r.fbTabs().isEmpty() || r.fbIcons() != null;
         return false;
     }
 
@@ -228,8 +228,7 @@ public final class Rules {
         if (IG.equals(s.app)) n = b("instagram_reels") ? id("clips_tab") : null;
         else if (YT.equals(s.app)) n = bottomTab("Shorts");
         else if (FB.equals(s.app) && b("facebook"))
-            for (Node x : s.nodes)
-                if (onScreen(x) && x.desc.startsWith("Reels") && TAB.matcher(x.desc.trim()).find()) { n = x; break; }
+            for (Node x : fbTabs().keySet()) if (REELS.matcher(x.desc.trim()).find()) { n = x; break; }
         if (n == null || isSelected(n) || n.w() > s.w * 0.4 || n.h() > s.h * 0.12 || s.keyboardTop < n.b) return null;
         // A menu that slid up over the button must stay usable.
         for (Node x : s.nodes)
@@ -343,7 +342,7 @@ public final class Rules {
         Node shorts = tall("reel_player_page_container", "reel_recycler", "reel_watch_fragment_root",
                 "reel_watch_player", "shorts_player", "shorts_vertical_feed_container");
         if (shorts == null) return allow("no Shorts");
-        Node home = bottomTab("Home");
+        Node home = tab(HOME, "Home");
         int navTop = topOf("pivot_bar", "bottom_bar_container");
         if (home != null) navTop = Math.min(navTop, home.t);
         if (s.fromChat) return lock("Short from a friend", 0, navTop);
@@ -357,7 +356,8 @@ public final class Rules {
 
     private Decision tiktok() {
         Node player = tall("player_view", "simplayer_api_player_view");
-        Node inbox = bottomTab("Inbox"), me = bottomTab("Profile"), home = bottomTab("Home");
+        Node[] tabs = ttTabs();
+        Node home = tabs[0], inbox = tabs[1], me = tabs[2];
         int navTop = s.h;
         for (Node n : new Node[]{inbox, me, home}) if (n != null) navTop = Math.min(navTop, n.t);
         boolean feedTab = home != null && isSelected(home);
@@ -368,6 +368,21 @@ public final class Rules {
         if (hasIdPart("comment_edit") || hasIdPart("comment_input")) return allow("comments");
         // No bottom bar means one video was opened on its own: from a chat, a profile or a search.
         return lock("single TikTok", 0, s.h);
+    }
+
+    /** TikTok's Home, Inbox and Profile buttons: by name first, then by place. Any of them can be null. */
+    private Node[] ttTabs() {
+        Node home = tab(HOME, "Home"), inbox = tab(INBOX, "Inbox"), me = tab(PROFILE, "Profile");
+        if (home == null || inbox == null || me == null) {
+            List<Node> row = bottomRow();
+            int n = row.size();
+            if (n == 4 || n == 5) {   // Home is always first, Inbox and Profile always close the row.
+                if (home == null) home = row.get(0);
+                if (inbox == null) inbox = row.get(n - 2);
+                if (me == null) me = row.get(n - 1);
+            }
+        }
+        return new Node[]{home, inbox, me};
     }
 
     // ---------------------------------------------------------------- Facebook
@@ -382,14 +397,15 @@ public final class Rules {
             return d;
         }
         Node current = null, home = null;
+        java.util.Map<Node, Integer> tabs = fbTabs();
         int tabsTop = s.h, tabsBottom = 0;
         for (Node n : s.nodes) {
             if (!onScreen(n)) continue;
-            Matcher m = TAB.matcher(n.desc.trim());
-            if (!m.find()) continue;
+            Integer number = tabs.get(n);
+            if (number == null) continue;
             tabsTop = Math.min(tabsTop, n.t);
             tabsBottom = Math.max(tabsBottom, n.b);
-            if ("1".equals(m.group(2))) home = n;
+            if (number == 1) home = n;
             if (isSelected(n)) current = n;
         }
         if (current == null) {
@@ -401,11 +417,24 @@ public final class Rules {
                     if (n.desc.startsWith("Home")) home = n;
                 }
         }
+        if (current == null && tabs.isEmpty()) {
+            // The same in another language: by name, and only where the tabs can be.
+            for (Node n : s.nodes)
+                if (onScreen(n) && n.selected && n.w() < s.w * 0.4 && n.h() < s.h * 0.15 && (n.t < s.h * 0.2 || n.t > s.h * 0.8)
+                        && (word(n.desc, HOME) || VIDEOS.matcher(n.desc.trim()).find())) {
+                    current = n; tabsTop = n.t; tabsBottom = n.b;
+                    if (word(n.desc, HOME)) home = n;
+                }
+            Node[] icons = current == null ? fbIcons() : null;
+            if (icons != null && (icons[1] == icons[0] || VIDEOS.matcher(name(icons[1]).trim()).find())) {
+                home = icons[0]; current = icons[1]; tabsTop = current.t; tabsBottom = current.b;
+            }
+        }
         if (current != null) {
             boolean navAtTop = tabsTop < s.h / 2;
             int areaTop = navAtTop ? tabsBottom : s.h * 10 / 100;
             int areaBottom = navAtTop ? s.h : tabsTop;
-            String name = current.desc.toLowerCase(Locale.ROOT);
+            String name = name(current).trim().toLowerCase(Locale.ROOT);
             if (current == home || name.startsWith("home")) {
                 if (!b("facebook_feed")) return allow("Facebook wall");
                 int tray = b("facebook_stories") ? 0 : trayBottom();
@@ -414,7 +443,7 @@ public final class Rules {
                 return d;
             }
             if (!b("facebook")) return allow("other tab");
-            if (name.startsWith("reels") || name.startsWith("video") || name.startsWith("watch"))
+            if (VIDEOS.matcher(name).find())
                 return leave("Facebook Reels", areaTop, areaBottom, home, null);
             return allow("other tab");
         }
@@ -425,6 +454,59 @@ public final class Rules {
             return d;
         }
         return allow("nothing to block");
+    }
+
+    /**
+     * Facebook's buttons and their numbers. In English they say "Reels, tab 2 of 6". Other languages use other words,
+     * but the two numbers are still there, and the button still sits where its number says.
+     */
+    private java.util.Map<Node, Integer> fbTabs() {
+        if (fbTabs != null) return fbTabs;
+        java.util.Map<Node, Integer> found = new java.util.LinkedHashMap<Node, Integer>();
+        for (Node n : s.nodes) {
+            if (!onScreen(n)) continue;
+            Matcher m = TAB.matcher(n.desc.trim());
+            if (m.find()) found.put(n, m.group(2).equals("1") ? 1 : 2);
+        }
+        if (!found.isEmpty()) return fbTabs = found;
+        List<Node> maybe = new ArrayList<Node>();
+        for (Node n : s.nodes)
+            if (onScreen(n) && n.w() < s.w * 0.4 && n.h() < s.h * 0.15 && (n.t < s.h * 0.25 || n.t > s.h * 0.8) && numbers(n.desc).size() >= 2) maybe.add(n);
+        if (maybe.size() < 3) return fbTabs = found;
+        for (Node first : maybe) for (int many = 4; many <= 7; many++) for (int side = 0; side < 2; side++) {
+            java.util.Map<Node, Integer> row = new java.util.LinkedHashMap<Node, Integer>();
+            Set<Integer> seen = new HashSet<Integer>();
+            for (Node n : maybe) {
+                if (Math.abs(n.t + n.b - first.t - first.b) > s.h * 0.04) continue;
+                List<Integer> said = numbers(n.desc);
+                int at = (n.l + n.r) / 2 * many / s.w + 1, no = side == 0 ? at : many + 1 - at;   // Arabic and Hebrew count from the right.
+                if (said.remove((Integer) many) && said.contains(no)) { row.put(n, no); seen.add(no); }
+            }
+            if (seen.size() >= 3 && row.size() > found.size()) found = row;
+        }
+        return fbTabs = found;
+    }
+
+    /** Facebook buttons without numbers: {Home, the lit one}, or null. "Reels" or "Marketplace" in the row proves it is the right one. */
+    private Node[] fbIcons() {
+        for (List<Node> row : Arrays.asList(row(0, s.h * 22 / 100), bottomRow())) {
+            if (row.size() < 4) continue;
+            boolean sure = false; Node lit = null;
+            for (Node n : row) {
+                String v = name(n).trim();
+                if (REELS.matcher(v).find() || v.toLowerCase(Locale.ROOT).startsWith("marketplace")) sure = true;
+                if (isSelected(n)) lit = n;
+            }
+            if (sure) return new Node[]{row.get(0), lit};
+        }
+        return null;
+    }
+
+    private static List<Integer> numbers(String v) {
+        List<Integer> out = new ArrayList<Integer>();
+        Matcher m = Pattern.compile("\\p{Nd}{1,4}").matcher(v);
+        while (m.find()) out.add(Integer.parseInt(m.group()));
+        return out;
     }
 
     /** Facebook hides its ids, so look for the shape: a tall list > a tall button > a tall video. */
@@ -449,32 +531,107 @@ public final class Rules {
      * Allowed: messages, profiles, bookmarks, and single posts opened from those.
      */
     private Decision x() {
-        Node chats = xTab(X_CHATS), lit = null;
+        XBar buttons = xBar();
+        Node chats = buttons.chats, lit = null;
         String litPart = "";
         int navTop = s.h;
         boolean bar = chats != null;
         if (chats != null) navTop = chats.t;
-        for (String f : X_FEEDS) {
-            Node n = xTab(f);
-            if (n == null) continue;
+        for (int i = 0; i < buttons.feeds.size(); i++) {
+            Node n = buttons.feeds.get(i);
             bar = true; navTop = Math.min(navTop, n.t);
-            if (isSelected(n)) { lit = n; litPart = xPart(f); }
+            if (isSelected(n)) { lit = n; litPart = buttons.parts.get(i); }
         }
         // Pages opened from the side menu keep a feed button lit, so titles come first.
-        if (title("bookmarks", "history", "all bookmarks")) return allow("bookmarks");
-        if (title("settings", "settings and privacy", "lists", "drafts", "edit profile")) return allow("other page");
+        if (title("bookmarks", "history", "all bookmarks") || title(BOOKMARKS)) return allow("bookmarks");
+        if (title("settings", "settings and privacy", "lists", "drafts", "edit profile") || title(SETTINGS)) return allow("other page");
         if (says("edit profile", "set up profile") || says("following") && says("followers")) return allow("profile");
+        if (says(EDIT_PROFILE)) return allow("profile");
+        for (String[] f : FOLLOWS) if (says(f[0]) && says(f[1])) return allow("profile");
         if (s.keyboardTop < s.h) return allow("typing");
-        boolean post = title("post", "tweet", "article", "thread");
+        boolean post = title("post", "tweet", "article", "thread") || title(POST);
         if (!post && !bar && b("x_videos") && xPlayer()) return xVideo();
         if (post) return allow("single post on X");
         // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
-        if (says("bookmarks") && says("profile")) return allow("side menu");
+        if (says("bookmarks") && says("profile") || says(BOOKMARKS) && says(PROFILE)) return allow("side menu");
+        // In a language we can't read, go by the shape of the page. When it looks like a page someone opened, let it be.
+        if (lit != null && buttons.foreign && (counts() || openedPage(lit))) return allow("other page");
         if (lit != null && !b(litPart)) return allow("X page allowed");
         if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
         if (chats != null && isSelected(chats)) return allow("messages");
         if (!bar && s.inPlayer && b("x_videos")) return xVideo();
         return allow("nothing to block");
+    }
+
+    private static final class XBar {
+        Node chats;
+        List<Node> feeds = new ArrayList<Node>();
+        List<String> parts = new ArrayList<String>();
+        /** True when the buttons aren't in English. */
+        boolean foreign;
+        void add(Node n, String part) { if (n != null && n != chats && !feeds.contains(n)) { feeds.add(n); parts.add(part); } }
+    }
+
+    /** X's bottom buttons: English names, then names in other languages, then their place in the row. */
+    private XBar xBar() {
+        if (xBar != null) return xBar;
+        XBar x = new XBar();
+        x.chats = xTab(X_CHATS);
+        for (String f : X_FEEDS) x.add(xTab(f), xPart(f));
+        x.foreign = xTab("home") == null || xTab("explore", "search and explore", "notifications", "messages", "direct messages", "chat") == null;
+        // "Home" and "Chat" are used in many languages, so one more English name has to agree.
+        if (!x.foreign && xTab("explore", "search", "search and explore", "notifications") == null && bottomRow().size() > 2 && x.feeds.size() + 1 < bottomRow().size()) x.foreign = true;
+        if (x.chats == null) { x.chats = xTab(CHATS_WORDS); if (x.feeds.contains(x.chats)) x.chats = null; }
+        x.add(xTab(HOME), "x_home"); x.add(xTab(EXPLORE), "x_explore"); x.add(xTab(NOTIFICATIONS), "x_notifications");
+        if (x.foreign && !xPlayer()) {
+            List<Node> row = bottomRow();
+            int n = row.size();
+            for (int i = 0; i < n; i++) {
+                Node b = row.get(i);
+                if (b == x.chats || x.feeds.contains(b)) continue;
+                if (i == n - 1 && x.chats == null) x.chats = b;   // Messages close the row. If unsure, that is the one to leave alone.
+                else x.add(b, i == 1 ? "x_explore" : i > 0 && i == n - 2 ? "x_notifications" : "x_home");
+            }
+        }
+        return xBar = x;
+    }
+
+    /** "312 Siguiendo" next to "1,2 mil Seguidores", in any language: that is a profile, or the side menu. */
+    private boolean counts() {
+        List<Node> found = new ArrayList<Node>(); List<String> words = new ArrayList<String>();
+        for (Node n : s.nodes) {
+            if (!onScreen(n) || n.h() > s.h * 0.08 || n.text.length() > 40) continue;
+            Matcher m = COUNT.matcher(n.text.trim());
+            if (!m.matches()) continue;
+            String w = (m.group(1) == null ? m.group(2) : m.group(1)).toLowerCase(Locale.ROOT);
+            for (int i = 0; i < found.size(); i++) if (Math.abs(found.get(i).t - n.t) < s.h * 0.02 && !words.get(i).equals(w)) return true;
+            found.add(n); words.add(w);
+        }
+        return false;
+    }
+
+    /** A back button with one title beside it, above the page: opened from the side menu or a chat. The timeline has no title. */
+    private boolean openedPage(Node lit) {
+        for (Node n : s.nodes) {
+            String v = n.text.trim();
+            if (!toolbarText(n) || v.length() < 2 || v.length() > 40 || v.startsWith("@") || v.matches(".*\\bX\\b.*") || n.l > s.w * 0.5
+                    || n.cls.endsWith("EditText") || isSelected(n) || word(name(lit), v.toLowerCase(Locale.ROOT))) continue;
+            boolean tap = n.clickable, alone = true, back = false;
+            for (Node p = n.parent; p != null; p = p.parent) if (p.clickable) tap = true;
+            if (tap) continue;
+            for (Node o : s.nodes) {
+                if (o == n || !onScreen(o) || Math.abs(o.t + o.b - n.t - n.b) > s.h * 0.05) continue;
+                if (toolbarText(o) && !o.text.trim().startsWith("@") && !o.text.trim().equals(v)) alone = false;
+                if (o.clickable && o.r <= n.l + 8 && o.w() < s.w * 0.25) back = true;
+            }
+            if (alone && back) return true;
+        }
+        return false;
+    }
+
+    /** Words above the page. Posts scroll by up there too, but those sit inside the list. */
+    private boolean toolbarText(Node n) {
+        return !n.text.trim().isEmpty() && onScreen(n) && n.b <= s.h * 0.16 && n.h() <= s.h * 0.08 && !inList(n);
     }
 
     private static String xPart(String label) {
@@ -500,7 +657,12 @@ public final class Rules {
         String x = v.trim().toLowerCase(Locale.ROOT);
         if (!x.startsWith(want)) return false;
         String rest = x.substring(want.length());
-        return rest.isEmpty() || rest.startsWith(",") || rest.startsWith(".") || rest.startsWith(" tab");
+        return rest.isEmpty() || ",.،、，。".indexOf(rest.charAt(0)) >= 0 || rest.startsWith(" tab");
+    }
+
+    private static boolean word(String v, String... any) {
+        for (String w : any) if (label(v, w)) return true;
+        return false;
     }
 
     /** A page title: these exact words, near the top. */
@@ -518,7 +680,7 @@ public final class Rules {
             if (!onScreen(n) || n.h() > s.h * 0.12) continue;
             String v = (n.text.isEmpty() ? n.desc : n.text).trim().toLowerCase(Locale.ROOT);
             if (v.length() > 40) continue;
-            for (String w : words) if (v.equals(w) || v.matches("[\\d.,kmb ]+ " + w)) return true;
+            for (String w : words) if (v.equals(w) || v.endsWith(w) && v.matches("[\\d.,kmb ]+ " + Pattern.quote(w))) return true;
         }
         return false;
     }
@@ -564,14 +726,14 @@ public final class Rules {
     }
 
     private int[] xGuard() {
-        Node chats = xTab(X_CHATS);
+        XBar x = xBar();
+        Node chats = x.chats;
         if (chats == null) return null;
         int[] g = null;
         List<Node> open = new ArrayList<Node>();
-        for (String f : X_FEEDS) {
-            Node n = xTab(f);
-            if (n == null) continue;
-            if (!b(xPart(f))) { open.add(n); continue; }
+        for (int i = 0; i < x.feeds.size(); i++) {
+            Node n = x.feeds.get(i);
+            if (!b(x.parts.get(i))) { open.add(n); continue; }
             if (g == null) g = new int[]{n.l, n.t, n.r, n.b};
             else { g[0] = Math.min(g[0], n.l); g[1] = Math.min(g[1], n.t); g[2] = Math.max(g[2], n.r); g[3] = Math.max(g[3], n.b); }
         }
@@ -632,9 +794,63 @@ public final class Rules {
             String v = (n.desc.isEmpty() ? n.text : n.desc).trim().toLowerCase(Locale.ROOT);
             if (v.equals("reels") || v.equals("for you") || v.equals("what's happening") || v.equals("explore") || v.startsWith("story by") || v.startsWith("what's on your mind") || v.startsWith("reels,"))
                 return true;
+            for (String w : WEB_FEED) if (v.equals(w)) return true;
+            for (String w : EXPLORE) if (v.equals(w)) return true;
+            for (String w : YOUR_MIND) if (v.startsWith(w)) return true;
         }
-        return false;
+        return webRow();
     }
+
+    /** In any language: a row of evenly spaced buttons along the bottom of the page, and nowhere to type a password. */
+    private boolean webRow() {
+        Node page = null;
+        for (Node n : s.nodes) if (n.cls.endsWith("WebView") && onScreen(n) && n.h() > s.h * 0.4) { page = n; break; }
+        if (page == null) return false;
+        List<Node> links = new ArrayList<Node>();
+        for (Node n : s.nodes) {
+            if (!onScreen(n)) continue;
+            boolean in = false;
+            for (Node p = n.parent; p != null && !in; p = p.parent) in = p == page;
+            if (!in) continue;
+            if (n.cls.endsWith("EditText")) return false;
+            if (n.clickable && n.b > page.b - s.h * 0.04 && n.t > page.b - s.h * 0.12) links.add(n);
+        }
+        return even(links).size() >= 4;
+    }
+
+    // ---------------------------------------------------------------- the same words in other languages
+
+    // Only a helping hand: where the buttons sit and which one is lit does most of the work. Not checked against every app
+    // in every language, so a wrong or missing word must never be the only thing between someone and their messages.
+
+    private static String[] words(String all) {
+        String[] w = all.toLowerCase(Locale.ROOT).split("\\|");
+        for (int i = 0; i < w.length; i++) w[i] = w[i].trim();
+        return w;
+    }
+
+    private static final String[] HOME = words("Inicio|Página de inicio|Página principal|Início|Página inicial|Accueil|Page d'accueil|Startseite|Pagina iniziale|Startpagina|Beranda|Laman Utama|Utama|Trang chủ|หน้าแรก|หน้าหลัก|Ana Sayfa|Anasayfa|Główna|Strona główna|Главная|Головна|الرئيسية|الصفحة الرئيسية|דף הבית|בית|होम|হোম|முகப்பு|ホーム|홈|首页|首頁|主页|主頁|Hem|Hjem|Startsida|Etusivu|Domů|Acasă|Kezdőlap|Αρχική|Tahanan");
+    private static final String[] EXPLORE = words("Explorar|Buscar y explorar|Buscar e explorar|Explorer|Rechercher et explorer|Erkunden|Entdecken|Suchen und entdecken|Esplora|Cerca ed esplora|Verkennen|Ontdekken|Jelajahi|Cari dan jelajahi|Teroka|Khám phá|Tìm kiếm và khám phá|สำรวจ|ค้นหาและสำรวจ|Keşfet|Ara ve keşfet|Przeglądaj|Eksploruj|Обзор|Поиск и обзор|Огляд|استكشف|استكشاف|البحث والاستكشاف|חיפוש|एक्सप्लोर करें|एक्सप्लोर|話題を検索|検索と探索|탐색하기|탐색|探索|搜索和探索|搜尋與探索|I-explore|Mag-explore|Maghanap at Mag-explore|Utforska|Udforsk|Utforsk");
+    private static final String[] NOTIFICATIONS = words("Notificaciones|Notificações|Mitteilungen|Benachrichtigungen|Notifiche|Meldingen|Notifikasi|Pemberitahuan|Thông báo|การแจ้งเตือน|Bildirimler|Powiadomienia|Уведомления|Сповіщення|الإشعارات|التنبيهات|התראות|नोटिफ़िकेशन|सूचनाएं|सूचनाएँ|通知|お知らせ|알림|Mga Notification|Mga Abiso|Notiser|Notifikationer|Varsler");
+    private static final String[] CHATS_WORDS = words("Mensajes|Mensajes directos|Mensagens|Mensagens diretas|Messages privés|Nachrichten|Direktnachrichten|Messaggi|Messaggi diretti|Berichten|Privéberichten|Pesan|Pesan Langsung|Mesej|Tin nhắn|Trò chuyện|ข้อความ|แชท|Mesajlar|Direkt Mesajlar|Sohbet|Wiadomości|Czat|Сообщения|Личные сообщения|Чат|Чаты|Повідомлення|الرسائل|الرسائل المباشرة|الدردشة|הודעות|मैसेज|संदेश|चैट|メッセージ|ダイレクトメッセージ|チャット|쪽지|채팅|메시지|私信|讯息|訊息|聊天|Mga Mensahe|Mensahe|Mga Chat|Meddelanden|Beskeder|Meldinger");
+    private static final String[] INBOX = words("Bandeja de entrada|Buzón|Mensajes|Caixa de entrada|Mensagens|Boîte de réception|Messages|Posteingang|Postfach|Nachrichten|Posta in arrivo|Messaggi|Postvak IN|Inbox|Berichten|Kotak Masuk|Pesan|Peti Masuk|Hộp thư|กล่องข้อความ|กล่องจดหมาย|Gelen Kutusu|Skrzynka odbiorcza|Wiadomości|Входящие|Вхідні|صندوق الوارد|علبة الوارد|תיבת דואר נכנס|इनबॉक्स|メッセージ|受信トレイ|받은 메시지함|메시지함|收件箱|收件匣|消息|訊息|Inkorg|Indbakke|Innboks");
+    private static final String[] PROFILE = words("Perfil|Profil|Profilo|Profiel|Hồ sơ|โปรไฟล์|Профиль|Профіль|الملف الشخصي|الحساب|פרופיל|प्रोफ़ाइल|プロフィール|프로필|个人资料|個人資料|個人檔案|Propayl|Mi perfil|Mon profil");
+    private static final String[] BOOKMARKS = words("Guardados|Elementos guardados|Itens salvos|Itens Guardados|Salvos|Marcadores|Favoritos|Signets|Lesezeichen|Segnalibri|Bladwijzers|Markah|Bookmark|Penanda buku|Penanda halaman|Dấu trang|บุ๊กมาร์ก|บุ๊คมาร์ก|Yer İşaretleri|Zakładki|Закладки|العلامات المرجعية|الإشارات المرجعية|סימניות|बुकमार्क|ブックマーク|북마크|书签|書籤|Mga Bookmark|Bokmärken|Bogmærker|Bokmerker|Historial|Histórico|Historique|Verlauf|Cronologia|Geschiedenis|Riwayat|Lịch sử|ประวัติ|Geçmiş|Historia|История|履歴|历史记录|기록");
+    private static final String[] SETTINGS = words("Configuración|Ajustes|Configuración y privacidad|Configurações|Configurações e privacidade|Definições e privacidade|Paramètres|Paramètres et confidentialité|Einstellungen|Einstellungen und Datenschutz|Impostazioni|Impostazioni e privacy|Instellingen|Instellingen en privacy|Pengaturan|Pengaturan dan privasi|Tetapan dan privasi|Cài đặt|Cài đặt và quyền riêng tư|การตั้งค่า|การตั้งค่าและความเป็นส่วนตัว|Ayarlar|Ayarlar ve gizlilik|Ustawienia|Ustawienia i prywatność|Настройки|Настройки и конфиденциальность|الإعدادات|الإعدادات والخصوصية|सेटिंग और गोपनीयता|設定|設定とプライバシー|설정|설정 및 개인정보|设置|设置和隐私|設定和隱私|Mga setting|Mga setting at privacy|Listas|Listes|Listen|Liste|Lijsten|Daftar|Senarai|Danh sách|Listeler|Listy|Списки|القوائم|リスト|리스트|列表|Mga Listahan|Mga List|Borradores|Rascunhos|Brouillons|Entwürfe|Bozze|Concepten|Draf|Taslaklar|Szkice|Черновики|下書き|草稿");
+    private static final String[] EDIT_PROFILE = words("Editar perfil|Configurar perfil|Éditer le profil|Modifier le profil|Profil bearbeiten|Modifica profilo|Profiel bewerken|Edit profil|Chỉnh sửa hồ sơ|แก้ไขโปรไฟล์|Profili düzenle|Edytuj profil|Изменить профиль|Редактировать профиль|Редагувати профіль|تعديل الملف الشخصي|עריכת פרופיל|प्रोफ़ाइल संपादित करें|プロフィールを編集|프로필 수정|프로필 편집|编辑个人资料|編輯個人資料|I-edit ang profile");
+    private static final String[][] FOLLOWS = {words("Siguiendo|Seguidores"), words("Seguindo|Seguidores"), words("A seguir|Seguidores"), words("Abonnements|Abonnés"), words("Folge ich|Follower"),
+            words("Following|Follower"), words("Seguiti|Follower"), words("Volgend|Volgers"), words("Mengikuti|Pengikut"), words("Đang theo dõi|Người theo dõi"), words("กำลังติดตาม|ผู้ติดตาม"),
+            words("Takip edilen|Takipçi"), words("Obserwowani|Obserwujący"), words("Читаемые|Читатели"), words("フォロー中|フォロワー"), words("팔로우 중|팔로워"), words("正在关注|关注者"), words("正在跟隨|跟隨者"),
+            words("Sinusundan|Mga Tagasunod"), words("Following|Mga Follower")};
+    private static final String[] POST = words("Publicación|Publicação|Publication|Beitrag|Bericht|Postingan|Bài đăng|โพสต์|Gönderi|Wpis|Пост|Допис|المنشور|منشور|פוסט|पोस्ट|ポスト|게시물|帖子|贴文|貼文|推文|Hilo|Artículo|Artigo|Artikel|Articolo");
+    private static final String[] WEB_FEED = words("Para ti|Para você|Para si|Pour toi|Pour vous|Für dich|Per te|Voor jou|Untuk Anda|Untuk Kamu|Untuk Anda|Dành cho bạn|สำหรับคุณ|Sana özel|Senin için|Dla Ciebie|Для вас|Для тебя|لك|आपके लिए|おすすめ|추천|为你推荐|為你推薦|Para sa iyo|Qué está pasando|¿Qué está pasando?|O que está acontecendo|O que está acontecendo?|Quoi de neuf ?|Was gibt's Neues?|Che novità ci sono?|Apa yang sedang terjadi?|いまどうしてる？|무슨 일이 일어나고 있나요?|有什么新鲜事？|有什麼新鮮事？|Ano'ng nangyayari?|リール|릴스|ريلز");
+    private static final String[] YOUR_MIND = words("¿Qué estás pensando|¿En qué estás pensando|No que você está pensando|Em que estás a pensar|Quoi de neuf|Exprimez-vous|Was machst du gerade|A cosa stai pensando|Waar denk je aan|Apa yang Anda pikirkan|Bạn đang nghĩ gì|คุณกำลังคิดอะไรอยู่|Ne düşünüyorsun|O czym myślisz|Что у вас нового|بم تفكر|आप क्या सोच रहे हैं|その気持ち、シェアしよう|무슨 생각을 하고 계신가요|你在想什么|你在想些什麼|在想些什麼|Ano'ng nasa isip mo|Ano ang nasa isip mo");
+    /** Facebook's Reels button. */
+    private static final Pattern REELS = Pattern.compile("^(mga )?(reels?|リール(動画)?|릴스|ريلز|(مقاطع )?ريلز|रील्स?)(?!\\p{L})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VIDEOS = Pattern.compile("^(mga )?(reels?|videos?|vídeos?|vidéos?|watch|リール(動画)?|動画|릴스|동영상|비디오|(مقاطع )?ريلز|(مقاطع )?(ال)?فيديو|रील्स?|वीडियो|видео|відео|วิดีโอ|视频|影片|video'?s|filmy)(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern STORY = Pattern.compile("story|histori|história|storia|verhaal|hikaye|cerita|relacj|истори|історі|สตอรี่|ストーリー|스토리|قصة|स्टोरी|快拍|限時動態|动态|\\btin của", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** A number with a real word next to it. "12 mil" and "3 rb" are only numbers. */
+    private static final Pattern COUNT = Pattern.compile("[\\p{Nd}.,\\u00A0\\u202F ]*\\p{Nd}[.\\u00A0\\u202F ]*(?:(?:mil|mi|mln|mio|tys|tsd|тыс|млн|тис|nghìn|triệu|ribu|juta|rb|jt|bin|k|m|b|n|tr|万|萬|만|천|พัน|หมื่น|แสน|ล้าน|हज़ार|लाख|ألف|مليون)\\.?[\\u00A0\\u202F ]*)?(?:([\\u3040-\\u30FF\\u3400-\\u9FFF\\uAC00-\\uD7AF ]{2,})|(?!(?:nghìn|triệu|ribu|juta|หมื่น|ล้าน|हज़ार|مليون)$)([\\p{L}\\p{M}' ]{4,}))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // ---------------------------------------------------------------- finding things
 
@@ -710,6 +926,90 @@ public final class Rules {
     }
 
     private boolean selected(String name) { Node n = id(name); return n != null && isSelected(n); }
+
+    // Worked out once for each look.
+    private XBar xBar;
+    private java.util.Map<Node, Integer> fbTabs;
+    private List<Node> bottomRow;
+
+    /** What a button says, on itself or on something inside it. */
+    private String name(Node n) {
+        if (!n.desc.trim().isEmpty()) return n.desc;
+        if (!n.text.trim().isEmpty()) return n.text;
+        for (Node c : s.nodes)
+            if (c.parent == n || c.parent != null && c.parent.parent == n) {
+                if (!c.desc.trim().isEmpty()) return c.desc;
+                if (!c.text.trim().isEmpty()) return c.text;
+            }
+        return "";
+    }
+
+    private boolean inList(Node n) {
+        for (Node p = n.parent; p != null; p = p.parent) if (p.scrollable && p.h() > s.h * 0.3) return true;
+        return false;
+    }
+
+    /** The app's main buttons along the bottom, first one first, in any language. Empty when there is no such row. */
+    private List<Node> bottomRow() {
+        if (bottomRow != null) return bottomRow;
+        List<Node> row = row(s.h * 82 / 100, s.h);
+        // The main buttons are the last thing on the screen. The buttons under a post are not.
+        for (Node n : s.nodes) if (!row.isEmpty() && onScreen(n) && n.clickable && n.t >= row.get(0).b - 4 && n.h() > s.h * 0.01) row = new ArrayList<Node>();
+        if (!row.isEmpty() && row.get(0).b < s.h * 0.88) row = new ArrayList<Node>();
+        return bottomRow = row;
+    }
+
+    /** Evenly spaced buttons across the screen with exactly one of them lit, all of it between two heights. */
+    private List<Node> row(int from, int to) {
+        List<Node> maybe = new ArrayList<Node>(), best = new ArrayList<Node>();
+        for (Node n : s.nodes)
+            if (onScreen(n) && (n.clickable || n.selected) && n.t >= from && n.b <= to + s.h * 0.02 && n.w() < s.w * 0.4 && n.h() < s.h * 0.16 && !inList(n)) {
+                boolean inside = false;
+                for (Node p = n.parent; p != null && !inside; p = p.parent) inside = maybe.contains(p);
+                if (!inside) maybe.add(n);
+            }
+        for (Node first : maybe) {
+            List<Node> line = new ArrayList<Node>();
+            for (Node n : maybe) if (Math.abs(n.t + n.b - first.t - first.b) <= s.h * 0.03) line.add(n);
+            line = even(line);
+            int lit = 0, rtl = 0; boolean clock = false;
+            for (Node n : line) {
+                if (isSelected(n)) lit++;
+                String v = name(n).trim();
+                if (v.matches("(?s).*[\\u0590-\\u08FF].*")) rtl++;
+                if (v.matches("\\p{Nd}.*")) clock = true;   // "15s", "60s": the camera, not the main buttons.
+            }
+            if (lit != 1 || clock || line.size() <= best.size()) continue;
+            if (rtl * 2 > line.size()) java.util.Collections.reverse(line);
+            best = line;
+        }
+        return best;
+    }
+
+    /** Left to right, if these really are 3 to 7 evenly spaced buttons across most of the width. Otherwise empty. */
+    private List<Node> even(List<Node> in) {
+        List<Node> line = new ArrayList<Node>(in), none = new ArrayList<Node>();
+        int n = line.size();
+        if (n < 3 || n > 7) return none;
+        java.util.Collections.sort(line, new java.util.Comparator<Node>() {
+            @Override public int compare(Node a, Node b) { return Integer.compare(a.l + a.r, b.l + b.r); }
+        });
+        int least = s.w, most = 0;
+        for (int i = 1; i < n; i++) {
+            Node a = line.get(i - 1), b = line.get(i);
+            if (b.l < a.r - s.w * 0.02) return none;
+            int gap = (b.l + b.r - a.l - a.r) / 2;
+            least = Math.min(least, gap); most = Math.max(most, gap);
+        }
+        int span = (line.get(n - 1).l + line.get(n - 1).r - line.get(0).l - line.get(0).r) / 2;
+        return most <= least * 1.4 && span + most >= s.w * 0.75 ? line : none;
+    }
+
+    /** A bottom button by its English name, or by its name in another language. */
+    private Node tab(String[] words, String english) {
+        Node n = bottomTab(english);
+        return n != null ? n : xTab(words);
+    }
 
     private Node bottomTab(String label) {
         for (Node n : s.nodes) {
@@ -824,7 +1124,7 @@ public final class Rules {
 
     private boolean bubble(Node n) {
         return onScreen(n) && !n.id.startsWith("row_feed") && n.w() < s.w * 0.5 && n.h() > s.h * 0.04
-                && n.t < s.h * 0.5 && n.desc.toLowerCase(Locale.ROOT).contains("story");
+                && n.t < s.h * 0.5 && STORY.matcher(n.desc).find();
     }
 
     private boolean rowish(Node n) { return n.t < s.h * 0.5 && n.b < s.h * 0.62 && n.h() < s.h * 0.36; }

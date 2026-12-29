@@ -8,7 +8,7 @@ public class FuzzTest {
     static final String[] APPS = {"instagram", "tiktok", "youtube", "facebook", "x", "browser"};
     static final String[] IDS = {"", "", "", "feed_tab", "clips_tab", "direct_tab", "search_tab", "profile_tab", "tab_bar", "clips_viewer_view_pager", "main_feed_action_bar", "action_bar_search_edit_text",
         "action_bar_button_back", "reels_tray_container", "row_feed_button_like", "direct_thread_header", "reply_bar_container", "comment_thread", "bottom_sheet", "watch_player", "reel_recycler", "pivot_bar", "player_view", "ImmersiveVideo", "row_search_user_username"};
-    static final String[] WORDS = {"", "", "Home", "Reels", "Reels, tab 2 of 6", "Home, tab 1 of 6", "Inbox", "Profile", "Shorts", "Suggested", "Bookmarks", "Messages", "Search", "@someone", "@other", "Send to chat", "ana's story", "Following", "Followers", "((", "\\", "é漢字"};
+    static final String[] WORDS = {"", "", "Home", "Reels", "Reels, tab 2 of 6", "Home, tab 1 of 6", "Inbox", "Profile", "Shorts", "Suggested", "Bookmarks", "Messages", "Search", "@someone", "@other", "Send to chat", "ana's story", "Following", "Followers", "((", "\\", "é漢字", "Inicio", "Accueil, onglet 1 sur 6", "ريلز ٢ من ٦", "99999999999 de 6", "312 Siguiendo", "1,2 mil Seguidores", "الرسائل", "Marketplace"};
     static final String[] CLS = {"", "android.view.View", "android.widget.SeekBar", "android.view.SurfaceView", "android.view.TextureView", "androidx.recyclerview.widget.RecyclerView", "android.webkit.WebView"};
     static final String[] URLS = {"", "instagram.com", "instagram.com/reels", "tiktok.com/foryou", "youtube.com/shorts/x", "youtube.com/watch?v=1", "x.com/home", "facebook.com/reel/1", "https://", "////", "a b", "instagram.com/%%%"};
 

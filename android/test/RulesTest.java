@@ -173,6 +173,76 @@ public class RulesTest {
             {"example.edu", "ALLOW"}, {"notinstagram.com/reels", "ALLOW"}, {"instagram.com.evil.site/reels", "ALLOW"}, {"instagram.com reels", "ALLOW"}};
         for (String[] w : web) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
         screen("browser"); s.url = "instagram.com"; s.barBottom = 260; Node web1 = add("", 0, 260, 1440, 2850); web1.cls = "android.webkit.WebView"; add("", 0, 2700, 288, 2850).desc = "Reels"; d = is("web: instagram.com, signed in", Kind.COVER, "feed in a browser"); check("browser buttons stay free", d.top == 260 && d.bottom == 2850);
+        languages();
         System.out.println(n - bad + "/" + n + " passed"); if (bad > 0) System.exit(1);
+    }
+
+    // ---------------------------------------------------------------- phones that aren't in English
+    // Made-up screens. Labels are guesses, so one "language" here is pure nonsense on purpose: there, only the shape can help.
+
+    static Node[] bar(String[] t, int lit, int top) { Node[] r = new Node[t.length]; int w = 1440 / t.length;
+        for (int i = 0; i < t.length; i++) { r[i] = desc(t[i], i * w, top, i * w + w, top + 160); r[i].selected = i == lit; } return r; }
+    static Node text(String v, int l, int t, int r, int b) { Node x = add("", l, t, r, b); x.text = v; return x; }
+    static void bar5(String app, String[] t, int lit) { screen(app); bar(t, lit, 2830); }
+    static String[] flip(String[] t) { String[] r = new String[t.length]; for (int i = 0; i < r.length; i++) r[i] = t[r.length - 1 - i]; return r; }
+    static void back(String title) { desc("<", 0, 120, 160, 280); text(title, 200, 150, 700, 230); }
+
+    static void languages() {
+        Decision d; Node x;
+        // name, X (5 buttons), TikTok (5), Facebook (6, with the numbers), right to left?
+        String[][][] all = {
+            {{"Spanish"}, {"Inicio", "Explorar", "Grok", "Notificaciones", "Mensajes"}, {"Inicio", "Amigos", "Crear", "Bandeja de entrada", "Perfil"}, {"Inicio, pesta\u00f1a 1 de 6", "Reels, pesta\u00f1a 2 de 6", "Amigos, pesta\u00f1a 3 de 6", "Marketplace, pesta\u00f1a 4 de 6", "Notificaciones, pesta\u00f1a 5 de 6, 3 nuevas", "Men\u00fa, pesta\u00f1a 6 de 6"}},
+            {{"Filipino"}, {"Home", "I-explore", "Grok", "Mga Notification", "Mga Mensahe"}, {"Home", "Mga Kaibigan", "Gumawa", "Inbox", "Profile"}, {"Home, tab 1 ng 6", "Reels, tab 2 ng 6", "Mga Kaibigan, tab 3 ng 6", "Marketplace, tab 4 ng 6", "Mga Notification, tab 5 ng 6", "Menu, tab 6 ng 6"}},
+            {{"French"}, {"Accueil", "Explorer", "Grok", "Notifications", "Messages"}, {"Accueil", "Amis", "Cr\u00e9er", "Bo\u00eete de r\u00e9ception", "Profil"}, {"Accueil, onglet 1 sur 6", "Vid\u00e9o, onglet 2 sur 6", "Amis, onglet 3 sur 6", "Marketplace, onglet 4 sur 6", "Notifications, onglet 5 sur 6", "Menu, onglet 6 sur 6"}},
+            {{"Japanese"}, {"\u30db\u30fc\u30e0\u3002\u65b0\u3057\u3044", "\u8a71\u984c\u3092\u691c\u7d22", "Grok", "\u901a\u77e5", "\u30e1\u30c3\u30bb\u30fc\u30b8"}, {"\u30db\u30fc\u30e0", "\u53cb\u9054", "+", "\u30e1\u30c3\u30bb\u30fc\u30b8", "\u30d7\u30ed\u30d5\u30a3\u30fc\u30eb"}, {"\u30db\u30fc\u30e0\u30016\u4ef6\u4e2d1", "\u30ea\u30fc\u30eb\u52d5\u753b\u30016\u4ef6\u4e2d2", "\u53cb\u9054\u30016\u4ef6\u4e2d3", "Marketplace\u30016\u4ef6\u4e2d4", "\u304a\u77e5\u3089\u305b\u30016\u4ef6\u4e2d5", "\u30e1\u30cb\u30e5\u30fc\u30016\u4ef6\u4e2d6"}},
+            {{"Arabic", "rtl"}, {"\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629", "\u0627\u0633\u062a\u0643\u0634\u0641", "Grok", "\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a", "\u0627\u0644\u0631\u0633\u0627\u0626\u0644"}, {"\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629", "\u0623\u0635\u062f\u0642\u0627\u0621", "+", "\u0635\u0646\u062f\u0648\u0642", "\u0627\u0644\u0645\u0644\u0641"},
+                {"\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0661 \u0645\u0646 \u0666", "\u0631\u064a\u0644\u0632\u060c \u0662 \u0645\u0646 \u0666", "\u0623\u0635\u062f\u0642\u0627\u0621 \u0663 \u0645\u0646 \u0666", "Marketplace \u0664 \u0645\u0646 \u0666", "\u0625\u0634\u0639\u0627\u0631\u0627\u062a \u0665 \u0645\u0646 \u0666", "\u0642\u0627\u0626\u0645\u0629 \u0666 \u0645\u0646 \u0666"}},
+            {{"nonsense"}, {"Zumba", "Krelo", "Grok", "Vontik", "Praxu"}, {"Zumba", "Friko", "Maku", "Postik", "Mevo"}, {"Zumba, pim 1 lo 6", "Reels, pim 2 lo 6", "Friko, pim 3 lo 6", "Marketplace, pim 4 lo 6", "Vontik, pim 5 lo 6", "Menu, pim 6 lo 6"}},
+        };
+        for (String[][] g : all) {
+            String l = g[0][0] + ": "; boolean rtl = g[0].length > 1;
+            String[] X = rtl ? flip(g[1]) : g[1], T = rtl ? flip(g[2]) : g[2], F = rtl ? flip(g[3]) : g[3];
+            int[] at = rtl ? new int[]{4, 3, 2, 1, 0} : new int[]{0, 1, 2, 3, 4};
+            for (int i = 0; i < 4; i++) { bar5("x", X, at[i]); d = is(l + "X button " + (i + 1), Kind.COVER, "X feed"); check("goes to messages", d.jump != null && d.jump.desc.equals(g[1][4]) && d.guard != null); }
+            bar5("x", X, at[4]); is(l + "X messages", Kind.ALLOW, "messages"); check("knows X", Rules.knows(s, Rules.decide(s)));
+            bar5("x", X, at[3]); s.off.add("x_notifications"); is(l + "X notifications switch off", Kind.ALLOW, "X page allowed");
+            bar5("x", X, at[1]); s.off.add("x_explore"); is(l + "X Explore switch off", Kind.ALLOW, "X page allowed");
+            if (!rtl) {
+                bar5("x", X, 0); back("Kobrentu"); text("@josh", 200, 230, 400, 280); is(l + "X page opened from the side menu", Kind.ALLOW, "other page");
+                bar5("x", X, 0); text("312 Folgantu", 40, 900, 400, 960); text("1,2 mil Folgantoru", 420, 900, 900, 960); is(l + "X profile", Kind.ALLOW, null);
+                bar5("x", X, 0); desc("menu", 0, 120, 160, 280); Node li = add("", 0, 300, 1440, 2830); li.scrollable = true; x = text("ana maria", 200, 380, 500, 440); x.parent = li; x = text("12 mil", 300, 1200, 420, 1250); x.parent = li; x = text("3 mil", 600, 1200, 720, 1250); x.parent = li;
+                is(l + "X timeline scrolled a little", Kind.COVER, "X feed");
+                bar5("x", X, 0); desc("menu", 0, 120, 160, 280); desc("Mejorar", 1100, 150, 1400, 240).text = "Mejorar"; Node pa = text("Parati", 200, 330, 500, 400); pa.selected = true; text("Siganto", 800, 330, 1100, 400); is(l + "X timeline with its two tabs", Kind.COVER, "X feed");
+            }
+            bar5("tiktok", T, at[0]); add("player_view", 0, 0, 1440, 2830); d = is(l + "TikTok For You", Kind.COVER, "TikTok feed"); check("goes to the inbox", d.jump != null && d.jump.desc.equals(g[2][3]) && d.bottom == 2830);
+            bar5("tiktok", T, at[0]); is(l + "TikTok For You, unknown player", Kind.COVER, "TikTok feed");
+            bar5("tiktok", T, at[1]); add("player_view", 0, 0, 1440, 2830); is(l + "TikTok friends feed", Kind.COVER, "TikTok feed");
+            bar5("tiktok", T, at[3]); is(l + "TikTok inbox", Kind.ALLOW, null); check("knows TikTok", Rules.knows(s, Rules.decide(s)));
+            bar5("tiktok", T, at[4]); is(l + "TikTok profile", Kind.ALLOW, null);
+            for (int i = 0; i < 6; i++) { screen("facebook"); bar(F, rtl ? 5 - i : i, 300); d = is(l + "FB button " + (i + 1), i < 2 ? Kind.COVER : Kind.ALLOW, i == 0 ? "Facebook feed" : i == 1 ? "Facebook Reels" : "other tab"); if (i > 1) check("knows Facebook", Rules.knows(s, d)); }
+            screen("facebook"); bar(F, rtl ? 5 : 0, 300); tray(700, 1300); d = is(l + "FB wall", Kind.COVER, "Facebook feed"); check("stories stay", d.top == 1300); s.off.add("facebook_feed"); is(l + "FB wall allowed", Kind.ALLOW, "Facebook wall");
+            String[] bare = new String[6]; for (int i = 0; i < 6; i++) bare[i] = F[i].split("[,\\u3001\\u060c]")[0].replaceAll("\\p{Nd}.*", "").trim();
+            for (int i = 0; i < 3; i++) { screen("facebook"); bar(bare, rtl ? 5 - i : i, 300); is(l + "FB without numbers, button " + (i + 1), i < 2 ? Kind.COVER : Kind.ALLOW, null); }
+        }
+        // Things that look a bit like the main buttons but are not.
+        screen("x"); desc("<", 0, 120, 160, 280); text("Conversa", 200, 150, 700, 230); Node[] acts = bar(new String[]{"3 Respuestas", "2 Reposts", "Me gusta", "Ver", "Compartir"}, 2, 2600); desc("Responder", 0, 2830, 1440, 2990); is("other language: a post with a liked heart", Kind.ALLOW, null);
+        screen("x"); add("", 0, 0, 1440, 2800).cls = "android.view.TextureView"; bar(new String[]{"Kom", "Rep", "Lubi", "Vis", "Dis"}, 2, 2830); is("other language: X video with a liked heart", Kind.LOCK, "single X video");
+        screen("x"); desc("<", 0, 120, 160, 280); text("ana", 200, 150, 700, 230); add("", 0, 2830, 1440, 2990).cls = "android.widget.EditText"; is("other language: X chat", Kind.ALLOW, null);
+        screen("tiktok"); bar(new String[]{"15s", "60s", "10m", "Foto", "Texto"}, 0, 2830); is("other language: TikTok camera", Kind.ALLOW, null);
+        screen("tiktok"); desc("<", 0, 120, 160, 280); bar(new String[]{"a", "b", "c", "d", "e"}, -1, 2830); is("other language: TikTok chat with quick emoji", Kind.ALLOW, null);
+        screen("tiktok"); add("player_view", 0, 0, 1440, 2900); is("other language: TikTok from a DM", Kind.LOCK, "single TikTok");
+        screen("facebook"); bar(new String[]{"Todo 20", "\u2764 10", "\ud83d\udc4d 6", "\ud83d\ude02 4"}, 0, 300); is("other language: FB reactions list", Kind.ALLOW, null);
+        screen("facebook"); bar(new String[]{"Inicio", "Informaci\u00f3n", "Fotos", "Videos"}, 0, 1300); is("other language: a FB page's own tabs", Kind.ALLOW, null);
+        screen("facebook"); bar(all[0][3], 3, 300); check("Spanish: FB Reels button blocked", Rules.decide(s).guard != null && Rules.decide(s).guard[0] == 240);
+        // Browsers that show only the site's name.
+        for (String site : new String[]{"x.com", "instagram.com", "facebook.com", "tiktok.com"}) for (int k = 0; k < 4; k++) {
+            screen("browser"); s.url = site; s.barBottom = 260; Node page = add("", 0, 260, 1440, 2850); page.cls = "android.webkit.WebView"; page.scrollable = true;
+            for (Node b : bar(new String[]{"a", "b", "c", "d", "e"}, -1, 2860)) b.clickable = true;   // The browser's own buttons.
+            if (k == 0) { for (Node b : bar(new String[]{"Zumba", "Krelo", "Grok", "Vontik", "Praxu"}, -1, 2690)) b.parent = page; is("web: " + site + " in a language nobody knows", Kind.COVER, "feed in a browser"); }
+            if (k == 1) { x = text("Para ti", 100, 400, 500, 480); x.parent = page; is("web: " + site + " in Spanish", Kind.COVER, "feed in a browser"); }
+            if (k == 2) { in(page, "", 100, 900, 1340, 1050).cls = "android.widget.EditText"; for (Node b : bar(new String[]{"Info", "Ayuda", "Legal", "API"}, -1, 2690)) b.parent = page; is("web: " + site + " sign-in page", Kind.ALLOW, null); }
+            if (k == 3) { x = text("Hola", 100, 400, 500, 480); x.parent = page; is("web: " + site + " something else", Kind.ALLOW, null); }
+        }
+        screen("browser"); s.url = "youtube.com"; Node yp = add("", 0, 260, 1440, 2850); yp.cls = "android.webkit.WebView"; for (Node b : bar(new String[]{"Zumba", "Shorts", "Abos", "Mevo"}, -1, 2690)) b.parent = yp; is("web: youtube.com is never guessed", Kind.ALLOW, null);
     }
 }
