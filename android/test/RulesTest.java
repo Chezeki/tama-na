@@ -210,7 +210,7 @@ public class RulesTest {
             if (!rtl) {
                 bar5("x", X, 0); back("Kobrentu"); text("@josh", 200, 230, 400, 280); is(l + "X page opened from the side menu", Kind.ALLOW, "other page");
                 bar5("x", X, 0); text("312 Folgantu", 40, 900, 400, 960); text("1,2 mil Folgantoru", 420, 900, 900, 960); is(l + "X profile", Kind.ALLOW, null);
-                bar5("x", X, 0); desc("menu", 0, 120, 160, 280); Node li = add("", 0, 300, 1440, 2830); li.scrollable = true; x = text("ana maria", 200, 380, 500, 440); x.parent = li; x = text("12 mil", 300, 1200, 420, 1250); x.parent = li; x = text("3 mil", 600, 1200, 720, 1250); x.parent = li;
+                bar5("x", X, 0); desc("menu", 0, 120, 160, 280); Node li = add("", 0, 300, 1440, 2830); li.scrollable = true; x = text("ana maria", 200, 380, 500, 440); x.parent = li; x = text("12 mil", 300, 1200, 420, 1250); x.parent = li; x = text("3 mln", 600, 1200, 720, 1250); x.parent = li;
                 is(l + "X timeline scrolled a little", Kind.COVER, "X feed");
                 bar5("x", X, 0); desc("menu", 0, 120, 160, 280); desc("Mejorar", 1100, 150, 1400, 240).text = "Mejorar"; Node pa = text("Parati", 200, 330, 500, 400); pa.selected = true; text("Siganto", 800, 330, 1100, 400); is(l + "X timeline with its two tabs", Kind.COVER, "X feed");
             }

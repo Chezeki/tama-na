@@ -850,7 +850,7 @@ public final class Rules {
     private static final Pattern VIDEOS = Pattern.compile("^(mga )?(reels?|videos?|vídeos?|vidéos?|watch|リール(動画)?|動画|릴스|동영상|비디오|(مقاطع )?ريلز|(مقاطع )?(ال)?فيديو|रील्स?|वीडियो|видео|відео|วิดีโอ|视频|影片|video'?s|filmy)(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern STORY = Pattern.compile("story|histori|história|storia|verhaal|hikaye|cerita|relacj|истори|історі|สตอรี่|ストーリー|스토리|قصة|स्टोरी|快拍|限時動態|动态|\\btin của", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** A number with a real word next to it. "12 mil" and "3 rb" are only numbers. */
-    private static final Pattern COUNT = Pattern.compile("[\\p{Nd}.,\\u00A0\\u202F ]*\\p{Nd}[.\\u00A0\\u202F ]*(?:(?:mil|mi|mln|mio|tys|tsd|тыс|млн|тис|nghìn|triệu|ribu|juta|rb|jt|bin|k|m|b|n|tr|万|萬|만|천|พัน|หมื่น|แสน|ล้าน|हज़ार|लाख|ألف|مليون)\\.?[\\u00A0\\u202F ]*)?(?:([\\u3040-\\u30FF\\u3400-\\u9FFF\\uAC00-\\uD7AF ]{2,})|(?!(?:nghìn|triệu|ribu|juta|หมื่น|ล้าน|हज़ार|مليون)$)([\\p{L}\\p{M}' ]{4,}))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern COUNT = Pattern.compile("[\\p{Nd}.,\\u00A0\\u202F ]*\\p{Nd}[.\\u00A0\\u202F ]*(?:(?:mil|mi|mln|mio|tys|tsd|тыс|млн|тис|nghìn|triệu|ribu|juta|rb|jt|bin|k|m|b|n|tr|万|萬|만|천|พัน|หมื่น|แสน|ล้าน|हज़ार|लाख|ألف|مليون)(?!\\p{L})\\.?[\\u00A0\\u202F ]*)?(?:([\\u3040-\\u30FF\\u3400-\\u9FFF\\uAC00-\\uD7AF ]{2,})|(?!(?:nghìn|triệu|ribu|juta|หมื่น|ล้าน|हज़ार|مليون)$)(\\p{L}[\\p{L}\\p{M}' ]{3,}))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // ---------------------------------------------------------------- finding things
 
