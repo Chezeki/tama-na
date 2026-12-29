@@ -144,7 +144,7 @@ def basics():
 def cold():
     """The very first reel after the phone starts. Later ones are easier: Android has everything ready by then."""
     got = []
-    for k in range(6):
+    for k in range(1):
         if k:
             sh("stop; sleep 2; start"); time.sleep(5); sh('while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 1; done', 200)
             time.sleep(12); sh("input keyevent 82"); time.sleep(1)
