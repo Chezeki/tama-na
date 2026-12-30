@@ -3,6 +3,8 @@ import ph.tamana.app.Rules.*;
 import ph.tamana.app.ScreenMap;
 import ph.tamana.app.ScrollTime;
 import java.util.*;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.stream.IntStream;
 
 /** Throws nonsense at the rules and the clock. Nothing may crash, land off the screen, or give away extra time. */
 public class FuzzTest {
@@ -14,8 +16,16 @@ public class FuzzTest {
     static final String[] URLS = {"", "instagram.com", "instagram.com/reels", "tiktok.com/foryou", "youtube.com/shorts/x", "youtube.com/watch?v=1", "x.com/home", "facebook.com/reel/1", "https://", "////", "a b", "instagram.com/%%%"};
 
     public static void main(String[] a) {
-        Random r = new Random(11); int n = 60000, shown = 0, skipped = 0;
-        for (int i = 0; i < n; i++) {
+        // The same amount of nonsense every time, handed out in parts so that every processor core helps.
+        int parts = 12, n = 60000; LongAdder shown = new LongAdder(), skipped = new LongAdder();
+        IntStream.range(0, parts).parallel().forEach(p -> screens(new Random(11 + p), p * (n / parts), n / parts, shown, skipped));
+        System.out.println(n + " nonsense screens, " + shown + " shielded, " + skipped + " web pages judged by address alone, nothing broke");
+        IntStream.range(0, parts).parallel().forEach(p -> weeks(new Random(1100 + p), p * (3000 / parts), 3000 / parts));
+        System.out.println("3000 fuzzed weeks of scroll time, never more than it should be");
+    }
+
+    static void screens(Random r, int from, int many, LongAdder shown, LongAdder skipped) {
+        for (int i = from; i < from + many; i++) {
             Screen s = new Screen(); s.app = APPS[r.nextInt(6)];
             int[][] sizes = {{1080, 2340}, {1440, 3120}, {2340, 1080}, {1080, 1100}, {720, 900}}; int[] z = sizes[r.nextInt(5)]; s.w = z[0]; s.h = z[1];
             s.keyboardTop = r.nextInt(4) == 0 ? r.nextInt(s.h) : 0; s.shielded = r.nextBoolean(); s.shieldTop = r.nextInt(s.h) - 50; s.shieldBottom = r.nextInt(s.h + 1);
@@ -33,19 +43,20 @@ public class FuzzTest {
             if (s.app.equals("browser") && Rules.pageNeeded(s) < 2) {   // The app skips reading these pages. That must never change the answer.
                 int need = Rules.pageNeeded(s); List<Node> all = s.nodes, kept = new ArrayList<>();
                 for (Node x : all) { boolean in = false; for (Node q = x.parent; q != null; q = q.parent) in |= q.cls.endsWith("WebView"); if (need == 1 && !in) kept.add(x); }
-                s.nodes = kept; Decision e = Rules.decide(s); s.nodes = all; skipped++;
+                s.nodes = kept; Decision e = Rules.decide(s); s.nodes = all; skipped.increment();
                 if (e.kind != d.kind || e.top != d.top || e.bottom != d.bottom) fail("page " + s.url + " needs more than " + need + ": " + d.kind + " " + d.top + ".." + d.bottom + " became " + e.kind + " " + e.top + ".." + e.bottom);
             }
-            if (d.kind == Kind.ALLOW) continue; shown++;
+            if (d.kind == Kind.ALLOW) continue; shown.increment();
             if (d.bottom <= d.top || d.bottom > s.h || d.top < -100) fail("screen " + i + " " + s.app + " " + d.why + " covers " + d.top + ".." + d.bottom + " of " + s.h);
             if (d.stripTop > 0 && d.stripTop >= d.top) fail("screen " + i + " strip below its cover: " + d.why);
             int t = d.top, b = d.bottom; Rules.place(d, 30, 400); if (d.top != t + 400 || d.bottom != b + 400) fail("placing a small window");
         }
-        System.out.println(n + " nonsense screens, " + shown + " shielded, " + skipped + " web pages judged by address alone, nothing broke");
+    }
 
+    static void weeks(Random r, int from, int many) {
         // Whatever someone does with the buttons, a day never gives more than its hour, plus one for each code.
         TimeZone z = TimeZone.getTimeZone("GMT+8"); long day0 = 1798056000000L;   // 4 AM
-        for (int run = 0; run < 3000; run++) {
+        for (int run = from; run < from + many; run++) {
             ScrollTime s = new ScrollTime(z); long t = day0, open = 0, day = 0; int codes = 0; long worst = 0;
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd"); f.setTimeZone(z);
             for (int step = 0; step < 400; step++) {
@@ -67,7 +78,6 @@ public class FuzzTest {
                 }
             }
         }
-        System.out.println("3000 fuzzed weeks of scroll time, never more than it should be");
     }
-    static void fail(String s) { System.out.println("WRONG " + s); System.exit(1); }
+    static synchronized void fail(String s) { System.out.println("WRONG " + s); System.exit(1); }
 }

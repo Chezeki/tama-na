@@ -75,6 +75,7 @@ final class Shield {
         final View old = view; final WindowManager.LayoutParams p = lp; final boolean fade = kind == Rules.Kind.COVER;
         kind = Rules.Kind.ALLOW; look = ""; view = null;
         if (old == null) return;
+        sweepSoon();
         if (!fade) { drop(old); return; }
         p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(old, p); } catch (RuntimeException ignored) { }
@@ -90,9 +91,20 @@ final class Shield {
         View old = view; view = null; kind = Rules.Kind.ALLOW; look = "";
         if (old != null) drop(old);
         guard(null); strip(0, 0, false); floor(null, null); watch(false); closeCard();
+        sweep();
     }
 
-    private void drop(View v) { try { wm.removeView(v); } catch (RuntimeException ignored) { } }
+    /** Every window of ours that Android still has, so none can be forgotten. */
+    private final java.util.Set<View> up = new java.util.HashSet<View>();
+    private void add(View v, WindowManager.LayoutParams p) { wm.addView(v, p); up.add(v); }
+    private void drop(View v) { up.remove(v); try { wm.removeView(v); } catch (RuntimeException ignored) { } }
+
+    /** Takes down whatever is up but not in use anymore. Covers that fade out get the time for it first. */
+    void sweepSoon() { ui.removeCallbacks(sweep); ui.postDelayed(sweep, 1500); }
+    private final Runnable sweep = new Runnable() { @Override public void run() { sweep(); } };
+    private void sweep() {
+        for (View v : new java.util.ArrayList<View>(up)) if (v != view && v != floor && v != strip && v != gate && v != card && v != watcher) drop(v);
+    }
 
     private boolean faded;
 
@@ -117,7 +129,7 @@ final class Shield {
         v.isFloor = true;
         if (hole != null) v.hole = new RectF(hole[0] - frameLeft, hole[1] - band[0], hole[2] - frameLeft, hole[3] - band[0]);
         v.own = params(wide(), band[1] - band[0], frameLeft, band[0]);
-        try { wm.addView(v, v.own); floor = v; } catch (RuntimeException e) { return; }
+        try { add(v, v.own); floor = v; } catch (RuntimeException e) { return; }
         v.post(new Runnable() { @Override public void run() {
             if (floor != v) return;
             int[] p = new int[2]; v.getLocationOnScreen(p);
@@ -147,7 +159,7 @@ final class Shield {
         row.addView(y); row.addView(n); box.addView(row);
         WindowManager.LayoutParams p = params(svc.getResources().getDisplayMetrics().widthPixels - px(32), WindowManager.LayoutParams.WRAP_CONTENT, 0, px(110));
         p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        try { wm.addView(box, p); card = box; } catch (RuntimeException e) { return; }
+        try { add(box, p); card = box; } catch (RuntimeException e) { return; }
         final View me = box;
         ui.postDelayed(new Runnable() { @Override public void run() { if (card == me) closeCard(); } }, 25000);
     }
@@ -168,7 +180,7 @@ final class Shield {
         };
         WindowManager.LayoutParams p = params(1, 1, 0, 0);
         p.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
-        try { wm.addView(v, p); watcher = v; } catch (RuntimeException ignored) { }
+        try { add(v, p); watcher = v; } catch (RuntimeException ignored) { }
     }
 
     /**
@@ -210,7 +222,7 @@ final class Shield {
         final Lock v = new Lock(svc, "No scrolling here", true);
         v.rowMoves = rowMoves;
         v.own = params(wide(), bottom - top, frameLeft, top);
-        try { wm.addView(v, v.own); strip = v; } catch (RuntimeException e) { return; }
+        try { add(v, v.own); strip = v; } catch (RuntimeException e) { return; }
         final int want0 = top;
         v.post(new Runnable() { @Override public void run() {
             if (strip != v) return;
@@ -226,13 +238,13 @@ final class Shield {
     /** An invisible stop over one button. Null removes it. */
     void guard(final int[] r) {
         if (r == null ? gate == null : gate != null && java.util.Arrays.equals(r, gateAt)) return;
-        if (gate != null) { try { wm.removeView(gate); } catch (RuntimeException ignored) { } gate = null; }
+        if (gate != null) { drop(gate); gate = null; }
         gateAt = r;
         if (r == null) return;
         final View v = new View(svc);
         v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { host.guardTapped(); } });
         gateLp = params(r[2] - r[0], r[3] - r[1], r[0], r[1]);
-        try { wm.addView(v, gateLp); gate = v; } catch (RuntimeException e) { return; }
+        try { add(v, gateLp); gate = v; } catch (RuntimeException e) { return; }
         v.post(new Runnable() { @Override public void run() {
             if (gate != v) return;
             int[] at = new int[2]; v.getLocationOnScreen(at);
@@ -301,11 +313,12 @@ final class Shield {
         curtain = title.isEmpty(); faded = false;
         kind = k; look = l; shownAt = SystemClock.uptimeMillis(); wantTop = top; wantHeight = height;
         view = k == Rules.Kind.COVER ? cover(title, line, button, height) : new Lock(svc, line, sideways);
+        if (k == Rules.Kind.LOCK) felt = false;
         lp = params(wide(), height, frameLeft + (view instanceof Lock ? EDGE : 0), top);
         if (view instanceof Lock) ((Lock) view).own = lp;
         // Ease in. A hard cut to a dark screen feels like a jumpscare.
         if (k == Rules.Kind.COVER) { view.setAlpha(0f); view.animate().alpha(1f).setDuration(title.isEmpty() ? 120 : 220).start(); }
-        try { wm.addView(view, lp); view.post(settle); } catch (RuntimeException e) { view = null; kind = Rules.Kind.ALLOW; look = ""; }
+        try { add(view, lp); view.post(settle); } catch (RuntimeException e) { view = null; kind = Rules.Kind.ALLOW; look = ""; }
     }
 
     /** Phones disagree about where y = 0 is, so check where we landed and correct it. */

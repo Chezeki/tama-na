@@ -55,6 +55,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
     private boolean ytSeen;
     private String ytPkg = "";
     private long scanStart, whySince, lastGuardTap;
+    private int unanswered;
     private long lastCount, lastJump, lastRewind;
     private int jumps, rewinds, firstPage = -1;
     private View grab;
@@ -267,7 +268,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
                     | (on ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED : 0);
             setServiceInfo(i);
         }
-        ui.post(new Runnable() { @Override public void run() { if (live != null) shield.watch(full); } });
+        ui.post(new Runnable() { @Override public void run() { if (live == null) return; shield.watch(full); if (!full) { shield.sweepSoon(); beside.shield.sweepSoon(); } } });
     }
 
     private boolean open() { return System.currentTimeMillis() < openUntil; }
@@ -594,6 +595,8 @@ public final class GuardService extends AccessibilityService implements Shield.H
             lastCount = t; store.count("feeds");
         }
         lastWhy = why;
+        // A reel that this look found before the quick look did. A finger that is already swiping still has to be taken off it.
+        final boolean caught = !shielded && !muted && d.kind == Rules.Kind.LOCK && !aside && Rules.players(s.app).length > 0;
         shielded = true;
         final String line = line(s.app, d), button = d.messages != null ? "Go to messages" : d.backButton ? "Go back" : null;
         ui.post(new Runnable() {
@@ -606,6 +609,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
+                if (caught && !shield.felt) shield.cancelTouch();
             }
         });
 
@@ -749,10 +753,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
         // Both halves can hold a feed. When focus is just moving from one to the other there is no half in use at all.
         if (root != null || nobody) beside.look(all, mine, keyboard);
         if (root == null || root.getPackageName() == null) {
-            if (full && front != null) poke(400);   // Between two screens. Look again shortly.
+            // Between two screens, or a phone too busy to answer. Keep asking, less and less often, until something does.
+            // Asking only once left our touch listener up on the home screen when that was slow to appear.
+            if (full) poke(Math.min(3000, 400L << Math.min(3, unanswered++)));
             front = null;
             return null;
         }
+        unanswered = 0;
         String pkg = root.getPackageName().toString(), app = Rules.appFor(pkg);
         boolean entered = app != null && (front == null || !pkg.equals(frontPkg));
         front = app; frontPkg = pkg;
