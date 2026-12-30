@@ -4,4 +4,5 @@
 <application android:label="Bench PKG" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 <activity android:name="ph.tamana.bench.Fake" android:exported="true" android:launchMode="singleTask" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
-</application></manifest>
+    <service android:name="ph.tamana.bench.Splitter" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter></service>
+    </application></manifest>

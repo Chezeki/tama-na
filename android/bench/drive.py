@@ -49,20 +49,16 @@ def tile(a, b):
     o = sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t.get(pa)} 0"); time.sleep(2); sh("am start -n " + b); time.sleep(2.5)
     A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ("tasks", t, o[-300:]))
     if A and B and A[3] <= B[1] + 8 and min(A[2] - A[0], B[2] - B[0]) > W * .9 and max(A[3] - A[1], B[3] - B[1]) < full * .75: return A, B
-RECENTS = None
 def tile_old(a, b, pa, pb, full):
-    """Before Android 12: hold the button for recent apps, like a person would, and the app on screen moves to the top."""
-    global RECENTS
-    if not RECENTS:   # Where that button is. Asking the phone switches Tama Na off for a moment, so ask once and give it time to come back.
-        home(); sh("uiautomator dump /data/local/tmp/u.xml"); x = sh("cat /data/local/tmp/u.xml")
-        m = re.search(r'resource-id="com.android.systemui:id/recent_apps"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
-        RECENTS = ((int(m[1]) + int(m[3])) / 2, (int(m[2]) + int(m[4])) / 2) if m else (W / 2 + W * .27, full - 24 * DP); print("   recent apps button:", RECENTS, "seen" if m else "guessed")
-        svc = "ph.tamana.app/ph.tamana.app.GuardService"; sh("settings put secure enabled_accessibility_services x/y"); time.sleep(1.5); sh(f"settings put secure enabled_accessibility_services {svc}; settings put secure accessibility_enabled 1"); time.sleep(4)
-    A = B = None
-    for hold in (900, 1500, 2500):
+    """Before Android 12 the app in front moves to the top. On Android 8 by holding the button for recent apps, after that only for an accessibility service."""
+    hold = int(sh("getprop ro.build.version.sdk")) < 28
+    for n in range(3):
         for p in (pa, pb): sh("am force-stop " + p)
-        home(); sh("am start -n " + a); time.sleep(2.5); Touch().tap(*RECENTS, hold).go(); time.sleep(3); shot("split-how"); sh("am start -n " + b); time.sleep(3)
-        A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else sh("am stack list")[:900])
+        home(); sh("am start -n " + a); time.sleep(2.5); was = sh("settings get secure enabled_accessibility_services").strip()
+        if hold: Touch().tap(W / 2 + W * .27, full - 24 * DP, 900 + 600 * n).go()
+        else: sh(f"settings put secure enabled_accessibility_services {was}:com.opera.browser/ph.tamana.bench.Splitter")
+        time.sleep(4); shot("split-how"); sh("am start -n " + b); time.sleep(3)
+        A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ([x for x in logs() if "SPLIT" in x], sh("settings get secure enabled_accessibility_services").strip(), re.findall(r"taskId=.*?bounds=\S+|mWindowingMode=\S+", sh("am stack list"))[:12]))
         if A and B and A[3] <= B[1] + 60 * DP and A[3] < full * .75 and B[1] > full * .25: return A, (B[0], max(B[1], A[3]), B[2], B[3])
 def cpu(who=ME):
     pid = sh(f"pidof {who}").strip()
