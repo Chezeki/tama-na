@@ -214,6 +214,13 @@ public class RulesTest {
                 is(l + "X timeline scrolled a little", Kind.COVER, "X feed");
                 bar5("x", X, 0); desc("menu", 0, 120, 160, 280); desc("Mejorar", 1100, 150, 1400, 240).text = "Mejorar"; Node pa = text("Parati", 200, 330, 500, 400); pa.selected = true; text("Siganto", 800, 330, 1100, 400); is(l + "X timeline with its two tabs", Kind.COVER, "X feed");
             }
+            for (int side = 0; side < (l.startsWith("nonsense") ? 1 : 2); side++) {   // The bar above the page, and the same one mirrored, as in Arabic.
+                boolean m = side == 1; String[] Xm = m ? flip(X) : X; int home = m ? 4 - at[0] : at[0]; String title = m ? "\u0643\u0628\u0631\u064a\u0646\u062a\u0648" : "Kobrentu", on = m ? "mirrored " : "";
+                bar5("x", Xm, home); desc("<", m ? 1280 : 0, 120, m ? 1440 : 160, 280); text(title, m ? 740 : 200, 150, m ? 1240 : 700, 230); text("@josh", m ? 1040 : 200, 230, m ? 1240 : 400, 280);
+                Node find = desc("", m ? 100 : 760, 150, m ? 700 : 1340, 240); find.text = "Serko"; is(l + on + "X bookmarks with a search box beside the title", Kind.ALLOW, "other page");
+                bar5("x", Xm, home); desc("menu", m ? 1280 : 0, 120, m ? 1440 : 160, 280); Node one = text("Parati", 200, 150, 500, 230); one.selected = true; text("Siganto", 800, 150, 1100, 230); is(l + on + "X timeline with its tabs beside the menu button", Kind.COVER, "X feed");
+                bar5("x", Xm, home); one = text("Parati", 200, 330, 500, 400); one.selected = true; text("Siganto", 800, 330, 1100, 400); text("312 amigos", 40, 900, 400, 960); text("20 fotos", 420, 900, 900, 960); is(l + on + "X timeline with two counts in a post", Kind.COVER, "X feed");
+            }
             bar5("tiktok", T, at[0]); add("player_view", 0, 0, 1440, 2830); d = is(l + "TikTok For You", Kind.COVER, "TikTok feed"); check("goes to the inbox", d.jump != null && d.jump.desc.equals(g[2][3]) && d.bottom == 2830);
             bar5("tiktok", T, at[0]); is(l + "TikTok For You, unknown player", Kind.COVER, "TikTok feed");
             bar5("tiktok", T, at[1]); add("player_view", 0, 0, 1440, 2830); is(l + "TikTok friends feed", Kind.COVER, "TikTok feed");
@@ -224,6 +231,13 @@ public class RulesTest {
             String[] bare = new String[6]; for (int i = 0; i < 6; i++) bare[i] = F[i].split("[,\\u3001\\u060c]")[0].replaceAll("\\p{Nd}.*", "").trim();
             for (int i = 0; i < 3; i++) { screen("facebook"); bar(bare, rtl ? 5 - i : i, 300); is(l + "FB without numbers, button " + (i + 1), i < 2 ? Kind.COVER : Kind.ALLOW, null); }
         }
+        // What X's own help pages call Bookmarks, settings and "edit profile" (help.x.com, read 2026-12-30). The rest of the lists are general knowledge.
+        for (String w : new String[]{"Elementos guardados", "Itens salvos", "\u30d6\u30c3\u30af\u30de\u30fc\u30af", "Markah", "Signets", "Lesezeichen", "Segnalibri", "\u0417\u0430\u043a\u043b\u0430\u0434\u043a\u0438", "Yer \u0130\u015faretleri", "Bookmarks"}) {
+            bar5("x", all[5][1], 0); text(w, 200, 150, 700, 230); is("X bookmarks by name: " + w, Kind.ALLOW, "bookmarks"); }
+        for (String w : new String[]{"Configuraci\u00f3n y privacidad", "Configura\u00e7\u00f5es e privacidade", "Pengaturan dan privasi", "\u8a2d\u5b9a\u3068\u30d7\u30e9\u30a4\u30d0\u30b7\u30fc", "Einstellungen und Datenschutz", "Ayarlar ve gizlilik", "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0438 \u043a\u043e\u043d\u0444\u0438\u0434\u0435\u043d\u0446\u0438\u0430\u043b\u044c\u043d\u043e\u0441\u0442\u044c", "Impostazioni e privacy"}) {
+            bar5("x", all[5][1], 0); text(w, 200, 150, 900, 230); is("X settings by name: " + w, Kind.ALLOW, "other page"); }
+        for (String w : new String[]{"Editar perfil", "Edit profil", "\u30d7\u30ed\u30d5\u30a3\u30fc\u30eb\u3092\u7de8\u96c6", "Profil bearbeiten", "Profili d\u00fczenle", "\u0420\u0435\u0434\u0430\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043f\u0440\u043e\u0444\u0438\u043b\u044c", "Modifica profilo"}) {
+            bar5("x", all[5][1], 0); text(w, 900, 700, 1300, 800); is("X my profile by name: " + w, Kind.ALLOW, "profile"); }
         // Things that look a bit like the main buttons but are not.
         screen("x"); desc("<", 0, 120, 160, 280); text("Conversa", 200, 150, 700, 230); Node[] acts = bar(new String[]{"3 Respuestas", "2 Reposts", "Me gusta", "Ver", "Compartir"}, 2, 2600); desc("Responder", 0, 2830, 1440, 2990); is("other language: a post with a liked heart", Kind.ALLOW, null);
         screen("x"); add("", 0, 0, 1440, 2800).cls = "android.view.TextureView"; bar(new String[]{"Kom", "Rep", "Lubi", "Vis", "Dis"}, 2, 2830); is("other language: X video with a liked heart", Kind.LOCK, "single X video");

@@ -555,7 +555,7 @@ public final class Rules {
         // The side menu slides over whatever was open. It is the way to bookmarks, so leave it be.
         if (says("bookmarks") && says("profile") || says(BOOKMARKS) && says(PROFILE)) return allow("side menu");
         // In a language we can't read, go by the shape of the page. When it looks like a page someone opened, let it be.
-        if (lit != null && buttons.foreign && (counts() || openedPage(lit))) return allow("other page");
+        if (lit != null && buttons.foreign && (counts() && !topTabs() || openedPage(lit))) return allow("other page");
         if (lit != null && !b(litPart)) return allow("X page allowed");
         if (lit != null) return leave("X feed", s.h * 12 / 100, navTop, chats, chats);
         if (chats != null && isSelected(chats)) return allow("messages");
@@ -610,21 +610,41 @@ public final class Rules {
         return false;
     }
 
-    /** A back button with one title beside it, above the page: opened from the side menu or a chat. The timeline has no title. */
+    /**
+     * A back button with one title beside it, above the page: opened from the side menu or a chat. The timeline has no title.
+     * In Arabic and Hebrew the whole bar is the other way around.
+     */
     private boolean openedPage(Node lit) {
         for (Node n : s.nodes) {
             String v = n.text.trim();
-            if (!toolbarText(n) || v.length() < 2 || v.length() > 40 || v.startsWith("@") || v.matches(".*\\bX\\b.*") || n.l > s.w * 0.5
-                    || n.cls.endsWith("EditText") || isSelected(n) || word(name(lit), v.toLowerCase(Locale.ROOT))) continue;
-            boolean tap = n.clickable, alone = true, back = false;
-            for (Node p = n.parent; p != null; p = p.parent) if (p.clickable) tap = true;
-            if (tap) continue;
+            boolean rtl = RTL.matcher(v).find();
+            if (!toolbarText(n) || v.length() < 2 || v.length() > 40 || v.startsWith("@") || v.matches(".*\\bX\\b.*") || (rtl ? n.r < s.w * 0.5 : n.l > s.w * 0.5)
+                    || n.cls.endsWith("EditText") || isSelected(n) || tappable(n) || word(name(lit), v.toLowerCase(Locale.ROOT))) continue;
+            boolean alone = true, back = false;
             for (Node o : s.nodes) {
                 if (o == n || !onScreen(o) || Math.abs(o.t + o.b - n.t - n.b) > s.h * 0.05) continue;
-                if (toolbarText(o) && !o.text.trim().startsWith("@") && !o.text.trim().equals(v)) alone = false;
-                if (o.clickable && o.r <= n.l + 8 && o.w() < s.w * 0.25) back = true;
+                // A search box or a button next to the title is fine. A second plain word is not: that is how the timeline's two tabs look.
+                if (toolbarText(o) && !o.text.trim().startsWith("@") && !o.text.trim().equals(v) && !o.cls.endsWith("EditText") && !tappable(o)) alone = false;
+                if (o.clickable && (rtl ? o.l >= n.r - 8 : o.r <= n.l + 8) && o.w() < s.w * 0.25) back = true;
             }
             if (alone && back) return true;
+        }
+        return false;
+    }
+    private static final Pattern RTL = Pattern.compile("[\\u0590-\\u08FF]");
+
+    private static boolean tappable(Node n) {
+        for (Node p = n; p != null; p = p.parent) if (p.clickable) return true;
+        return false;
+    }
+
+    /** Two or more tabs above the page, one of them lit, as on the timeline. A profile has tabs too, but under the name and the counts. */
+    private boolean topTabs() {
+        for (Node n : s.nodes) {
+            if (!n.selected || !onScreen(n) || n.b > s.h * 0.2 || n.h() > s.h * 0.1 || n.w() > s.w * 0.7 || name(n).trim().isEmpty() || inList(n)) continue;
+            for (Node o : s.nodes)
+                if (o != n && !o.selected && onScreen(o) && o.parent != n && n.parent != o && Math.abs(o.t + o.b - n.t - n.b) < s.h * 0.03 && (o.l >= n.r - 8 || o.r <= n.l + 8)
+                        && !o.text.trim().isEmpty() && !o.text.trim().startsWith("@")) return true;
         }
         return false;
     }
@@ -669,7 +689,9 @@ public final class Rules {
     private boolean title(String... words) {
         for (Node n : s.nodes) {
             if (!onScreen(n) || n.b > s.h * 0.16 || n.h() > s.h * 0.08) continue;
-            for (String w : words) if (n.text.trim().equalsIgnoreCase(w) || n.desc.trim().equalsIgnoreCase(w)) return true;
+            // Lower case on both sides: the Turkish İ becomes two letters, so ignoring case while comparing never matches it.
+            String text = n.text.trim().toLowerCase(Locale.ROOT), desc = n.desc.trim().toLowerCase(Locale.ROOT);
+            for (String w : words) { String low = w.toLowerCase(Locale.ROOT); if (text.equals(low) || desc.equals(low)) return true; }
         }
         return false;
     }
