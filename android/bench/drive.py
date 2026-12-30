@@ -37,17 +37,33 @@ def tasks(): return {p: t for t, p in re.findall(r"taskId=(\d+): ([\w.]+)/", sh(
 def where(pkg):
     """The bounds of an app's own window, asked from the phone and not from the app: left, top, right, bottom."""
     for b in re.split(r"\n  Window #", sh("dumpsys window windows"))[1:]:
-        if re.match(r"\d+ Window\{\w+ \w+ " + re.escape(pkg) + "/", b) and "isOnScreen=true" in b and "isVisible=true" in b:
+        if re.match(r"\d+ Window\{\w+ \w+ " + re.escape(pkg) + "/", b) and ("isOnScreen=true" in b and "isVisible=true" in b or "isReadyForDisplay()=true" in b):
             f = re.findall(r"[ ]frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b) or re.findall(r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", b)
             if f: return tuple(map(int, f[0]))
 def tile(a, b):
-    """Puts two apps in split screen, a above b, and makes sure it is real: side by side, the whole width, no pop-up. Works from Android 14 on; Android 11 would not split for a script. a and b are what "am start" needs."""
+    """Puts two apps in split screen, a above b, and makes sure it is real: side by side, the whole width, no pop-up. a and b are what "am start" needs."""
     pa, pb = a.split()[0].split("/")[0], b.split()[0].split("/")[0]; full = max(int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]), H)
     for p in (pa, pb): sh("am force-stop " + p)
+    if int(sh("getprop ro.build.version.sdk")) < 31: return tile_old(a, b, pa, pb, full)
     home(); sh("am start -n " + a); time.sleep(1.5); sh("am start -n " + b); time.sleep(2); t = tasks()
     o = sh(f"dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage {t.get(pa)} 0"); time.sleep(2); sh("am start -n " + b); time.sleep(2.5)
     A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else ("tasks", t, o[-300:]))
     if A and B and A[3] <= B[1] + 8 and min(A[2] - A[0], B[2] - B[0]) > W * .9 and max(A[3] - A[1], B[3] - B[1]) < full * .75: return A, B
+RECENTS = None
+def tile_old(a, b, pa, pb, full):
+    """Before Android 12: hold the button for recent apps, like a person would, and the app on screen moves to the top."""
+    global RECENTS
+    if not RECENTS:   # Where that button is. Asking the phone switches Tama Na off for a moment, so ask once and give it time to come back.
+        home(); sh("uiautomator dump /data/local/tmp/u.xml"); x = sh("cat /data/local/tmp/u.xml")
+        m = re.search(r'resource-id="com.android.systemui:id/recent_apps"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+        RECENTS = ((int(m[1]) + int(m[3])) / 2, (int(m[2]) + int(m[4])) / 2) if m else (W / 2 + W * .27, full - 24 * DP); print("   recent apps button:", RECENTS, "seen" if m else "guessed")
+        svc = "ph.tamana.app/ph.tamana.app.GuardService"; sh("settings put secure enabled_accessibility_services x/y"); time.sleep(1.5); sh(f"settings put secure enabled_accessibility_services {svc}; settings put secure accessibility_enabled 1"); time.sleep(4)
+    A = B = None
+    for hold in (900, 1500, 2500):
+        for p in (pa, pb): sh("am force-stop " + p)
+        home(); sh("am start -n " + a); time.sleep(2.5); Touch().tap(*RECENTS, hold).go(); time.sleep(3); shot("split-how"); sh("am start -n " + b); time.sleep(3)
+        A, B = where(pa), where(pb); print("   halves", A, B, "" if A and B else sh("am stack list")[:900])
+        if A and B and A[3] <= B[1] + 60 * DP and A[3] < full * .75 and B[1] > full * .25: return A, (B[0], max(B[1], A[3]), B[2], B[3])
 def cpu(who=ME):
     pid = sh(f"pidof {who}").strip()
     if not pid: return 0
@@ -62,6 +78,16 @@ def shot(n): sh(f"screencap -p /data/local/tmp/s.png"); subprocess.run(["adb", "
 BAR = 56 * DP
 def tabx(i): side = 16 * DP; return side + (W - 2 * side) / 5 * (i + .5)
 
+def left():
+    """Leaves an app while the home screen is too busy to answer, which is when one of our windows used to stay up."""
+    launcher = re.findall(r"([\w.]+)/", sh("cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN"))[-1]; print("   home screen app:", launcher)
+    for name, pkg, screen in (("Instagram's feed", IG, "home"), ("a chat", IG, "chat"), ("X", X, "home")):
+        for stuck in (0, 3, 9):
+            home(); open_(pkg, screen); time.sleep(1); had = windows(); p = sh(f"pidof {launcher}").strip()
+            sh("input keyevent HOME" if not stuck else f"kill -STOP {p}; input keyevent HOME; sleep {stuck}; kill -CONT {p}"); got = []
+            for _ in range(6): time.sleep(1.5); got.append(windows())
+            row(f"left {name}, home screen stuck for {stuck} s: our windows before, then every 1.5 s", (had, got, ours() if got[-1] else ""), got[-1] == 0)
+    sh("am start -n com.android.settings/.Settings"); time.sleep(4); row("in an app Tama Na doesn't watch: our windows", ours(), not ours())
 TOP = 0
 def origin():   # Ask on the second opening: on a cold start the bars along the edges may not be counted yet.
     global H, TOP
@@ -74,6 +100,11 @@ def main():
     FULL = int(re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1][1]); REEL = (W * .5, TOP + BAR + 220 * DP); TABY = H - 12 * DP - 32 * DP
     PART = os.environ.get("PART", "")
     # 1. A friend's reel, then swipe as fast as a thumb can, for slow and quick phones.
+    if PART == "cold":   # Only the very first reel after the phone starts. That is where one used to slip.
+        clear(); t = Touch().tap(*REEL).wait(850)
+        for _ in range(3): t.up().wait(220)
+        t.wait(1500).go(); l = logs(); print("   Tama Na:", [y.split("WHY", 1)[1][:110] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y]); row("the first reel after the phone starts: slipped", (pages(l), l[:6]), has(l, "SCREEN reel") == 1 and pages(l) == 0); return
+    if PART == "left": return left()
     for jank in (0, 700, 1500) if PART != "rest" else ():
         got, out, n = [], 0, 0
         for d in (150, 200, 250, 300, 400, 500, 800, 1200, 1800) * 2:
@@ -156,7 +187,7 @@ def main():
         sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home"); time.sleep(2.5); clear(); t = Touch()
         for _ in range(3): t.swipe(cx, y0 + h * .7, cx, y0 + h * .35).wait(300)
         t.wait(500).go(); shot(name + "3"); row(name + ": home feed", has(logs(), "FEED"), has(logs(), "FEED") == 0)
-    small("popup", lambda: sh(f"am start -n {IG}/ph.tamana.bench.Fake --windowingMode 5 --es screen chat"))
+    small("popup", lambda: print("  ", sh(f"am force-stop {IG}; settings get global enable_freeform_support; am start -n {IG}/ph.tamana.bench.Fake --windowingMode 5 --es screen chat; sleep 2; am stack list | grep -B3 -A1 {IG}")[:900]))
     def split():
         got = tile(f"{X}/ph.tamana.bench.Fake --es screen marks", f"{IG}/ph.tamana.bench.Fake --es screen chat")
         row("split: the phone really split its screen", got, bool(got))

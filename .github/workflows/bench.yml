@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs: {phones: "${{ steps.pick.outputs.phones }}"}
     steps:
-      - id: pick   # "typing" is a short cut into "rough", so it only runs when asked for.
+      - id: pick   # "typing" is a short cut into "rough", "cold" is one reel for each phone start and "left" looks for windows left behind. These only run when asked for.
         env: {ONLY: "${{ inputs.only }}"}
         run: |
           cat > all.json <<'END'
@@ -38,11 +38,19 @@ jobs:
             {"api": 36, "part": "reels"},
             {"api": 34, "part": "split"},
             {"api": 36, "part": "split"},
+            {"api": 30, "part": "split"},
+            {"api": 26, "part": "split"},
+            {"api": 35, "part": "reels"},
+            {"api": 35, "part": "cold", "look": 1}, {"api": 35, "part": "cold", "look": 2}, {"api": 35, "part": "cold", "look": 3}, {"api": 35, "part": "cold", "look": 4},
+            {"api": 36, "part": "cold", "look": 1}, {"api": 36, "part": "cold", "look": 2}, {"api": 36, "part": "cold", "look": 3}, {"api": 36, "part": "cold", "look": 4}, {"api": 36, "part": "cold", "look": 5}, {"api": 36, "part": "cold", "look": 6},
+            {"api": 34, "part": "left"},
+            {"api": 36, "part": "left"},
+            {"api": 26, "part": "left"},
             {"api": 26, "part": "typing"},
             {"api": 36, "part": "typing"}
           ]
           END
-          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 and $p != "typing" or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
+          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 and ($p | IN("typing", "cold", "left") | not) or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
   phone:
     needs: plan
     runs-on: ubuntu-24.04
@@ -83,13 +91,13 @@ jobs:
           adb shell settings put global window_animation_scale 1; adb shell svc power stayon true; adb shell input keyevent 82
           adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
           adb shell settings put global enable_freeform_support 1; adb shell settings put global force_resizable_activities 1
-          if [ ${{ matrix.api }} = 34 ]; then adb shell stop; adb shell start; sleep 5; timeout 200 adb shell 'while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 2; done'; sleep 10; adb shell input keyevent 82; fi; sleep 10
+          if [ ${{ matrix.api }} = 34 ]; then sleep 5; adb shell sync; adb shell stop; adb shell start; sleep 5; timeout 200 adb shell 'while [ "$(getprop init.svc.bootanim)" != stopped ]; do sleep 2; done'; sleep 10; adb shell input keyevent 82; fi; sleep 10
           [ -z "${{ matrix.size }}" ] || { adb shell wm size ${{ matrix.size }}; adb shell wm density ${{ matrix.density }}; adb shell settings put system font_scale ${{ matrix.font || '1.0' }}; sleep 5; }
           for a in com.instagram.android com.twitter.android com.brave.browser com.opera.browser tamana; do adb install -r -g out/$a.apk; done
           adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
           adb shell settings put secure accessibility_enabled 1; sleep 4
           adb shell getprop persist.sys.timezone; for i in 1 2 3 4; do adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService; adb shell settings put secure accessibility_enabled 1; sleep 5; done; adb shell settings get secure enabled_accessibility_services
-          if [ "${{ matrix.part }}" = split ]; then python3 split.py; elif [ "${{ matrix.part }}" != reels ] && [ "${{ matrix.part }}" != rest ]; then PART=${{ matrix.part }} python3 rough.py; else PART=${{ matrix.part }} python3 drive.py; fi
+          export PART=${{ matrix.part }}; case $PART in split) python3 split.py;; reels|rest|cold|left) python3 drive.py;; *) python3 rough.py;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:

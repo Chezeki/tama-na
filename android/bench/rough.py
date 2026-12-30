@@ -162,7 +162,12 @@ def ending():
 
 def other_half():
     """Split screen: go back and forth between the feed and the other half."""
-    if API < 34: skip("split screen, switching sides", "this script only knows how to split the screen from Android 14 on"); return
+    if API < 31:
+        prefs(BASE); g = tile(f"{IG}{'/ph.tamana.bench.Fake'} --es screen home", "com.android.settings/.Settings")
+        if not g: row("split screen, switching sides: the phone split", None, False); return
+        (x0, y0, r, b), low = g; got = []
+        for _ in range(5): clear(); Touch().tap(W * .97, (low[1] + low[3]) / 2).wait(900).swipe(W / 2, y0 + (b - y0) * .85, W / 2, y0 + (b - y0) * .4).wait(900).go(); got.append(has(logs(), "FEED"))
+        shot("half2"); row("split screen, switching sides 5 times: feed swipes that got through", got, sum(got) == 0); sh("am force-stop com.android.settings"); sh("am force-stop " + IG); home(); return
     prefs(BASE); sh("am start -n com.android.settings/.Settings"); time.sleep(2); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home"); time.sleep(2)
     t = re.findall(r"taskId=(\d+): com\.android\.settings", sh("am stack list")); print("   tasks", t)
     if not t: row("split screen, switching sides: the other app opened", "no", False); return
