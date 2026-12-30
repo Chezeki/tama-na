@@ -47,9 +47,16 @@ public final class Rules {
         switch (pkg) {
             case "com.android.chrome":
             case "com.brave.browser":
-            case "com.microsoft.emmx": return new String[]{"url_bar"};
-            case "com.sec.android.app.sbrowser": return new String[]{"location_bar_edit_text", "custom_tab_toolbar_url_bar_text"};
-            case "org.mozilla.firefox": return new String[]{"mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_BOX"};
+            case "com.microsoft.emmx":
+            // The test versions of those, and others built on Chrome. They keep its name for the address bar.
+            case "com.chrome.beta": case "com.chrome.dev": case "com.chrome.canary":
+            case "com.brave.browser_beta": case "com.brave.browser_nightly":
+            case "com.microsoft.emmx.beta": case "com.microsoft.emmx.dev": case "com.microsoft.emmx.canary":
+            case "com.vivaldi.browser": case "com.kiwibrowser.browser": case "org.cromite.cromite": return new String[]{"url_bar"};
+            case "com.sec.android.app.sbrowser":
+            case "com.sec.android.app.sbrowser.beta": return new String[]{"location_bar_edit_text", "custom_tab_toolbar_url_bar_text"};
+            case "org.mozilla.firefox":
+            case "org.mozilla.firefox_beta": case "org.mozilla.fenix": return new String[]{"mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_BOX"};
             case "com.opera.browser": return new String[]{"url_field"};
             case "com.duckduckgo.mobile.android": return new String[]{"omnibarTextInput"};
             default: return null;

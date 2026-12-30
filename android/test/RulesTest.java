@@ -173,6 +173,8 @@ public class RulesTest {
             {"example.edu", "ALLOW"}, {"notinstagram.com/reels", "ALLOW"}, {"instagram.com.evil.site/reels", "ALLOW"}, {"instagram.com reels", "ALLOW"}};
         for (String[] w : web) { screen("browser"); s.url = w[0]; s.barBottom = 260; is("web: " + w[0], Kind.valueOf(w[1]), null); }
         screen("browser"); s.url = "instagram.com"; s.barBottom = 260; Node web1 = add("", 0, 260, 1440, 2850); web1.cls = "android.webkit.WebView"; add("", 0, 2700, 288, 2850).desc = "Reels"; d = is("web: instagram.com, signed in", Kind.COVER, "feed in a browser"); check("browser buttons stay free", d.top == 260 && d.bottom == 2850);
+        for (String p : new String[]{"com.android.chrome", "com.chrome.beta", "com.vivaldi.browser", "com.kiwibrowser.browser", "com.sec.android.app.sbrowser.beta", "org.mozilla.firefox_beta"}) check("watches the browser " + p, "browser".equals(Rules.appFor(p)));
+        for (String p : new String[]{"com.google.android.gm", "com.whatsapp", "com.android.settings", ""}) check("leaves " + p + " alone", Rules.appFor(p) == null);
         languages();
         System.out.println(n - bad + "/" + n + " passed"); if (bad > 0) System.exit(1);
     }

@@ -18,7 +18,7 @@ function tamanaRoute(host, path, query) {
   }
   if (/tiktok\.com$/.test(host)) {
     if ((m = p.match(/^\/@[^/]+\/(?:video|photo)\/(\d+)$/))) return { app: "tiktok", mode: "lock", item: m[1] };
-    if (/^(\/[a-z]{2}(-[A-Z]{2})?)?(\/|\/foryou|\/following|\/friends|\/explore|\/live|\/shortdrama)?$/.test(p) && !/^\/(messages|search|@)/.test(p))
+    if (/^(\/[a-z]{2,3}(-[A-Za-z]{2,4}){0,2}(?=\/)|\/[a-z]{2}(-[A-Za-z]{2})?)?(\/|\/foryou|\/following|\/friends|\/explore|\/live|\/shortdrama)?$/.test(p) && !/^\/(messages|search|@)/.test(p))
       return { app: "tiktok", mode: "feed", messages: "/messages" };
     return { app: "tiktok", mode: "free" };
   }
