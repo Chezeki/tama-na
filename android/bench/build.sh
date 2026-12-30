@@ -19,6 +19,7 @@ rm -rf out/app; mkdir -p out/app; cp -r ../src ../assets ../res ../test ../Andro
 sed -i 's|    private void note(String what) {|&\n        android.util.Log.i("WHY", SystemClock.uptimeMillis() - lastTouch + " ms after touch, on " + place + ": " + what);|' out/app/src/ph/tamana/app/GuardService.java
 # And what every look saw: each window with its number, kind, app and whether it is in use.
 sed -i 's|        typing = keys;   // Set once|        { StringBuilder b = new StringBuilder(); for (AccessibilityWindowInfo w : all) { AccessibilityNodeInfo r = w.getRoot(); b.append(" ").append(w.getId()).append("/").append(w.getType()).append("/").append(r == null ? "?" : r.getPackageName()).append(w.isFocused() ? "*" : ""); } android.util.Log.i("LOOK", "full " + full + " unanswered " + unanswered + " root " + (root == null ? "?" : root.getPackageName()) + b); }\n&|' out/app/src/ph/tamana/app/GuardService.java
+sed -i 's/            checks++; busy += took;/            if (took > 1000) android.util.Log.i("LOOK", "a look took " + took);\n&/' out/app/src/ph/tamana/app/GuardService.java
 [ "$VARIANT" != nowatch ] || sed -i 's|if (on == (watcher != null)) return;|if (true) return;|' out/app/src/ph/tamana/app/Shield.java
 [ "$VARIANT" != nopre ] || sed -i 's|    private void preLock(final long touch, String why) {|&\n        if (touch > 0) return;|' out/app/src/ph/tamana/app/GuardService.java
 out/app/build.sh | tail -3; cp out/app/out/TamaNa.apk out/tamana.apk; ls out/*.apk

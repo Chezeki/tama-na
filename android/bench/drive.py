@@ -66,6 +66,10 @@ def cpu(who=ME):
     f = sh(f"cat /proc/{pid}/stat").rsplit(")", 1)[-1].split()
     return (int(f[11]) + int(f[12])) * 10
 def windows(): return len(set(re.findall(r"Window\{(\w+) \w+ Tama Na\}", sh("dumpsys window windows"))))
+def gone(t=8):
+    """Waits until none of our windows are left. Android waits 5 seconds for an answer from an app that was closed while it was being read."""
+    end = time.time() + t; time.sleep(3)
+    while windows() and time.time() < end: time.sleep(.5)
 def ours():
     """Each of our windows: its size, place and whether it is showing. Says what was left behind, not just how many."""
     return [(re.findall(r"\(\d+,\d+\)\(\w+x\w+\)", b) or ["?"])[0] + (" showing" if "isVisible=true" in b else "") for b in re.split(r"\n  Window #", sh("dumpsys window windows"))[1:] if re.match(r"\d+ Window\{\w+ \w+ Tama Na\}", b)]
@@ -83,13 +87,13 @@ def left():
             sh("input keyevent HOME" if not stuck else f"kill -STOP {p}; input keyevent HOME; sleep {stuck}; kill -CONT {p}"); got = []
             for _ in range(6): time.sleep(1.5); got.append(windows())
             row(f"left {name}, home screen stuck for {stuck} s: our windows before, then every 1.5 s", (had, got, ours() if got[-1] else ""), got[-1] == 0)
-    got, bad = [], []   # Leaving at every possible moment, with the app killed on the way out.
+    got = []   # Leaving at every possible moment, with the app killed on the way out. Android waits 5 seconds for an answer from an app that died while it was being read, and nothing can be taken down before that.
     for i in range(24):
-        p, s = ((X, "home"), ("com.brave.browser", "example.org"), (IG, "chat"))[i % 3]; home(); sh(f"am start -n {p}/ph.tamana.bench.Fake --es screen {s}; sleep {.3 + i % 8 * .15:.2f}; " + (f"am force-stop {p}; input keyevent HOME" if i % 2 else f"input keyevent HOME; am force-stop {p}")); time.sleep(4); got.append(windows()); bad += ours() if got[-1] else []
-        if got[-1]:
-            print(f"   try {i}, {p}:", re.findall(r"mCurrentFocus=.*", sh("dumpsys window"))[-1:], ours()); print("     ", "\n      ".join(sh("logcat -d -v uptime -s LOOK:I WHY:I").splitlines()[-9:]), flush=True)
-            time.sleep(5); print("      5 s later:", windows())
-    row("left in a hurry, 24 times: our windows 4 s later", (got, bad), sum(got) == 0)
+        p, s = ((X, "home"), ("com.brave.browser", "example.org"), (IG, "chat"))[i % 3]; home(); sh(f"logcat -c; am start -n {p}/ph.tamana.bench.Fake --es screen {s}; sleep {.3 + i % 8 * .15:.2f}; " + (f"am force-stop {p}; input keyevent HOME" if i % 2 else f"input keyevent HOME; am force-stop {p}")); t = time.time(); time.sleep(1.5)
+        while windows() and time.time() - t < 12: time.sleep(.5)
+        n = windows(); got.append((n, round(time.time() - t, 1)))
+        if n or got[-1][1] > 3: print(f"   try {i}, {p}:", got[-1], ours(), "\n      " + "\n      ".join(sh("logcat -d -v time -s LOOK:I WHY:I").splitlines()[-6:]), flush=True)
+    row("left in a hurry, 24 times: our windows, and the seconds until they were gone", got, all(not n and t < 8 for n, t in got))
     sh("am start -n com.android.settings/.Settings"); time.sleep(4); row("in an app Tama Na doesn't watch: our windows", ours(), not ours())
 TOP = 0
 def origin():   # Ask on the second opening: on a cold start the bars along the edges may not be counted yet.
@@ -222,7 +226,7 @@ def main():
     # 9. Abuse, then see if anything is left behind.
     for pkg in (IG, X):
         open_(pkg, "home"); o = sh(f"monkey -p {pkg} --throttle 40 --pct-syskeys 0 --pct-majornav 5 --pct-nav 0 -s 7 1500 2>&1", 240); print("  ", pkg, "monkey:", o.strip().splitlines()[-1] if o.strip() else "?")
-    home(); time.sleep(3); n = windows(); row("windows left behind on the home screen", (n, (ours(), "in front: " + sh("dumpsys window | grep mCurrentFocus").strip()[-90:]) if n else ""), n == 0)
+    home(); gone(); n = windows(); row("windows left behind on the home screen", (n, (ours(), "in front: " + sh("dumpsys window | grep mCurrentFocus").strip()[-90:]) if n else ""), n == 0)
     crash = [l for l in sh("logcat -d -b crash").splitlines() if ME in l]; row("crashes", crash[:3], not crash)
     p = sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml"); e = re.findall(r'name="error">(.*?)</string>', p, re.S); row("swallowed errors", e[0][:900] if e else "none", not e)
     sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); row("windows left after switching it off", windows(), windows() == 0)

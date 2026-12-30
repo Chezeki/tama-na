@@ -129,7 +129,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (scanner == null) return;
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { settled = SystemClock.uptimeMillis() + SETTLE; poke(250); return; }
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { poke(250); return; }
         if (e.getPackageName() == null) return;
         String pkg = e.getPackageName().toString();
         String app = Rules.appFor(pkg);
@@ -145,7 +145,6 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (app == null && !full) return;   // Any other app: look no further.
         if (open()) return;
         boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
-        if (opened) settled = SystemClock.uptimeMillis() + SETTLE;
         // A new page right after a tap in a chat is most likely the reel. Don't wait to be sure.
         if (opened && app != null && app.equals(front) && !shielded && preTouch == 0 && !typing && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 2500) {
             final long since = SystemClock.uptimeMillis();
@@ -468,13 +467,6 @@ public final class GuardService extends AccessibilityService implements Shield.H
         else if (e.getFromIndex() > firstPage) { firstPage = -1; if (backIsOurs()) performGlobalAction(GLOBAL_ACTION_BACK); }
     }
 
-    /**
-     * Windows come and go in steps, and a look halfway can still see the app that is leaving. If nothing moves after that,
-     * no other look would follow. So there is always one more when things have settled.
-     */
-    private static final int SETTLE = 900;
-    private volatile long settled;
-
     private long due;
 
     /** One scan is queued at a time. A sooner request moves it up. */
@@ -498,7 +490,6 @@ public final class GuardService extends AccessibilityService implements Shield.H
             if (!power.isInteractive()) { clear(); beside.rest(); return; }   // Screen off: rest until it comes back on.
             try { look(); } catch (RuntimeException e) { fail(e); setGuard(null); clear(); }
             beside.rest();   // Only now, so there is no gap when a cover changes hands.
-            if (settled > start) poke(settled - start + 20);
             // Spend at most about a fifth of the time looking, so the battery survives.
             long took = SystemClock.uptimeMillis() - start;
             rest = Math.max(GAP, Math.min(700, took * 4));

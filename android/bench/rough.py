@@ -83,7 +83,7 @@ def rotate():
         sh("settings put system user_rotation 0"); time.sleep(2.5); clear(); t = Touch()
         for _ in range(3): t.up().wait(300)
         t.wait(600).go(); l = logs(); row(f"and turned back: {name}", l[:4], pages(l) == 0 and has(l, "FEED") == 0)
-    home(); time.sleep(2); row("rotation: windows left behind", ours(), not ours())
+    home(); gone(); row("rotation: windows left behind", ours(), not ours())
 
 def sleep():
     home(); open_(IG, "home"); sh("input keyevent 223"); time.sleep(3); sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1); n = feed(); row("screen off and on: home feed", n, n == 0)
