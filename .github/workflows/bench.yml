@@ -40,6 +40,9 @@ jobs:
             {"api": 36, "part": "split"},
             {"api": 30, "part": "split"},
             {"api": 26, "part": "split"},
+            {"api": 34, "part": "sideways"},
+            {"api": 36, "part": "sideways"},
+            {"api": 30, "part": "sideways"},
             {"api": 35, "part": "reels"},
             {"api": 35, "part": "cold", "look": 1}, {"api": 35, "part": "cold", "look": 2}, {"api": 35, "part": "cold", "look": 3}, {"api": 35, "part": "cold", "look": 4},
             {"api": 36, "part": "cold", "look": 1}, {"api": 36, "part": "cold", "look": 2}, {"api": 36, "part": "cold", "look": 3}, {"api": 36, "part": "cold", "look": 4}, {"api": 36, "part": "cold", "look": 5}, {"api": 36, "part": "cold", "look": 6},
@@ -101,7 +104,7 @@ jobs:
           adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
           adb shell settings put secure accessibility_enabled 1; sleep 4
           adb shell getprop persist.sys.timezone; for i in 1 2 3 4; do adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService; adb shell settings put secure accessibility_enabled 1; sleep 5; done; adb shell settings get secure enabled_accessibility_services
-          export PART=${{ matrix.part }}; case $PART in split) python3 split.py;; reels|rest|cold|left) python3 drive.py;; test) (cd .. && KEY=$PWD/bench/out/bench.jks KEY_PASS=benchbench ./test-build.sh "bench test" 1); curl -sfL -o out/released.apk https://github.com/Chezeki/tama-na/releases/download/v2.3.1/TamaNa-2.3.1.apk; python3 tryout.py;; *) python3 rough.py;; esac
+          export PART=${{ matrix.part }}; case $PART in split|sideways) python3 split.py;; reels|rest|cold|left) python3 drive.py;; test) (cd .. && KEY=$PWD/bench/out/bench.jks KEY_PASS=benchbench ./test-build.sh "bench test" 1); curl -sfL -o out/released.apk https://github.com/Chezeki/tama-na/releases/download/v2.3.1/TamaNa-2.3.1.apk; python3 tryout.py;; *) python3 rough.py;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:

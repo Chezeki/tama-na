@@ -1,5 +1,5 @@
 """Split screen: a feed in either half, a feed in both, and harmless apps that must be left alone."""
-import struct
+import os, struct
 import drive as d
 from drive import *
 BRAVE, OPERA, F = "com.brave.browser", "com.opera.browser", "/ph.tamana.bench.Fake"
@@ -30,10 +30,23 @@ def back(name, r):
     Touch().tap((r[0] + r[2]) / 2, y).wait(2200).go(); l = logs(); shot("back")
     row(name, l, has(l, "BACK from " + FEED) == 1 and has(l, "BACK") == 1 and has(l, "SCREEN example.org") == 1)
 
+def sideways(g):
+    """The same two halves with the phone on its side: next to each other, or above each other on phones that keep it that way."""
+    use(app(IG, "home")); use(app(BRAVE, PLAIN)); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); a, b = where(IG), where(BRAVE); print("   sideways halves", a, b); shot("side-split")
+    row("sideways: both halves are there", (a, b), bool(a and b and a != b and max(a[2], b[2]) > max(a[3], b[3])))
+    if a and b:
+        use(app(IG, "home")); use(app(BRAVE, PLAIN)); n = moved(a, "FEED"); row("sideways: Instagram's feed beside a harmless page in use", n, n == 0)
+        use(app(BRAVE, PLAIN)); n = moved(b, "BRAVE"); row("sideways: the harmless page scrolls", n, n >= 2)
+        use(app(BRAVE, FEED)); x, y = moved(a, "FEED"), moved(b, "BRAVE"); shot("side-split2"); row("sideways: a feed in both halves", (x, y), x + y == 0)
+        use(app(IG, "chat")); use(app(BRAVE, PLAIN)); x, y = moved(a, "CHAT"), moved(b, "BRAVE"); row("sideways: a chat and a harmless page both scroll", (x, y), x >= 2 and y >= 2)
+        use(app(IG, "home")); sh("settings put system user_rotation 0"); time.sleep(4); a = where(IG); n = moved(a, "FEED") if a else None; row("turned back up: Instagram's feed", (a, n), n == 0)
+    sh("settings put system user_rotation 0"); [sh("am force-stop " + p) for p in (IG, BRAVE)]; home(); time.sleep(4); row("sideways: windows left behind", windows(), windows() == 0)
+
 def main():
     print("api", sh("getprop ro.build.version.sdk").strip(), "size", W, H)
     # A feed in the half they are not using, next to a harmless page.
     g = split("Instagram beside a browser", app(IG, "home"), app(BRAVE, PLAIN))
+    if g and os.environ.get("PART") == "sideways": return sideways(g)
     if g:
         up, low = g; shot("split-1"); print("   in use:", focus(), why())
         n = moved(up, "FEED"); row("Instagram's feed beside a harmless page in use", n, n == 0)
