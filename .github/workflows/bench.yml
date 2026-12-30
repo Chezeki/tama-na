@@ -49,13 +49,14 @@ jobs:
             {"api": 34, "part": "left"},
             {"api": 36, "part": "left"},
             {"api": 26, "part": "left"},
+            {"api": 26, "part": "feed"}, {"api": 34, "part": "feed"}, {"api": 36, "part": "feed"},
             {"api": 34, "part": "test"},
             {"api": 36, "part": "test"},
             {"api": 26, "part": "typing"},
             {"api": 36, "part": "typing"}
           ]
           END
-          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 and ($p | IN("typing", "cold", "left", "test") | not) or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
+          echo "phones=$(jq -c --arg o "$ONLY" '($o | split(" ") - [""]) as $w | map(select(.part as $p | ($w | length) == 0 and ($p | IN("typing", "cold", "left", "test", "feed", "sideways") | not) or any($w[]; . == $p)))' all.json)" | tee -a $GITHUB_OUTPUT
   phone:
     needs: plan
     runs-on: ubuntu-24.04
@@ -104,7 +105,7 @@ jobs:
           adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService
           adb shell settings put secure accessibility_enabled 1; sleep 4
           adb shell getprop persist.sys.timezone; for i in 1 2 3 4; do adb shell settings put secure enabled_accessibility_services ph.tamana.app/ph.tamana.app.GuardService; adb shell settings put secure accessibility_enabled 1; sleep 5; done; adb shell settings get secure enabled_accessibility_services
-          export PART=${{ matrix.part }}; case $PART in split|sideways) python3 split.py;; reels|rest|cold|left) python3 drive.py;; test) (cd .. && KEY=$PWD/bench/out/bench.jks KEY_PASS=benchbench ./test-build.sh "bench test" 1); curl -sfL -o out/released.apk https://github.com/Chezeki/tama-na/releases/download/v2.3.1/TamaNa-2.3.1.apk; python3 tryout.py;; *) python3 rough.py;; esac
+          export PART=${{ matrix.part }}; case $PART in split|sideways) python3 split.py;; reels|rest|cold|left|feed) python3 drive.py;; test) (cd .. && KEY=$PWD/bench/out/bench.jks KEY_PASS=benchbench ./test-build.sh "bench test" 1); curl -sfL -o out/released.apk https://github.com/Chezeki/tama-na/releases/download/v2.3.1/TamaNa-2.3.1.apk; python3 tryout.py;; *) python3 rough.py;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:

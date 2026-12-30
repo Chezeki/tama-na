@@ -596,20 +596,20 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         lastWhy = why;
         // A reel that this look found before the quick look did. A finger that is already swiping still has to be taken off it.
-        final boolean caught = !shielded && !muted && d.kind == Rules.Kind.LOCK && !aside && Rules.players(s.app).length > 0;
+        final boolean caught = !shielded && !aside && (d.kind == Rules.Kind.COVER || !muted && Rules.players(s.app).length > 0);
         shielded = true;
         final String line = line(s.app, d), button = d.messages != null ? "Go to messages" : d.backButton ? "Go back" : null;
         ui.post(new Runnable() {
             @Override public void run() {
                 if (live == null || now != d) return;
                 // Still loading: put the cover where it will end up, so it goes up once and stays.
-                if (w == null && leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
+                if (w == null && leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); if (caught) shield.cancelTouch(); return; }
                 shield.loose = Rules.X.equals(s.app);
                 frame(w);
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
-                if (caught && !shield.felt) shield.cancelTouch();
+                if (caught && (d.kind == Rules.Kind.COVER || !shield.felt)) shield.cancelTouch();
             }
         });
 
@@ -755,7 +755,9 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (root == null || root.getPackageName() == null) {
             // Between two screens, or a phone too busy to answer. Keep asking, less and less often, until something does.
             // Asking only once left our touch listener up on the home screen when that was slow to appear.
-            if (full) poke(Math.min(3000, 400L << Math.min(3, unanswered++)));
+            // A system message over an app that isn't ours to watch has no app in use at all. Then there is nothing to wait for.
+            if (full && elsewhere(all)) setFull(false);
+            else if (full) poke(unanswered++ < 10 ? 500 : 3000);
             front = null;
             return null;
         }
@@ -776,6 +778,18 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (beside.covers(id)) return screen(app, pkg, root, id, all, win, keyboard, true, beside.top, beside.bottom, beside.guard);
         boolean same = win == null || before == id || !entered;
         return screen(app, pkg, root, id, all, win, keyboard, same && shielded, shieldTop, shieldBottom, same ? guard : null);
+    }
+
+    /** Every app on screen can be read, and none of them is one we watch. */
+    private static boolean elsewhere(List<AccessibilityWindowInfo> all) {
+        boolean any = false;
+        for (AccessibilityWindowInfo w : all) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null || root.getPackageName() == null || Rules.appFor(root.getPackageName().toString()) != null) return false;
+            any = true;
+        }
+        return any;
     }
 
     /** One window, the way the rules want it. Null when there is nothing in it to judge. */

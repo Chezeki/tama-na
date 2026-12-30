@@ -199,7 +199,12 @@ def long_run():
     row("memory after 12 rounds of everything (MB)", (f(a), f(b)), f(b) < f(a) + 25); row("windows left behind", ours(), not ours())
 
 def go():
-    guard(); time.sleep(3); open_(IG, "chat"); clear(); open_(IG, "chat"); origin(); d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
+    guard(); time.sleep(3); open_(IG, "chat"); was = None
+    for _ in range(6):   # Just after a start the bar at the bottom can still be changing, so measure until two in a row agree.
+        clear(); open_(IG, "chat"); origin()
+        if d.H == was: break
+        was = d.H
+    d.REEL = (W * .5, d.TOP + BAR + 220 * DP); d.FULL = H
     globals()["H"] = d.H; sh("logcat -b crash -c"); print("api", API, "size", W, d.H, "top", d.TOP)
     for f in ((taps,) if os.environ.get("PART") == "basics" else (typing,) if os.environ.get("PART") == "typing" else (basics, other_half, shade, rotate) if os.environ.get("PART") == "some" else (taps, basics, update, kills, disk, toggling, rotate, sleep, shade, typing, ending, other_half, long_run, myself)): print("--", f.__name__, flush=True); step(f)
     row("crashes", crashes(), not crashes()); row("swallowed errors", errs() or "none", not errs())

@@ -101,6 +101,18 @@ def main():
         for _ in range(3): t.up().wait(220)
         t.wait(1500).go(); l = logs(); print("   Tama Na:", [y.split("WHY", 1)[1][:110] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y]); row("the first reel after the phone starts: slipped", (pages(l), l[:6]), has(l, "SCREEN reel") == 1 and pages(l) == 0); return
     if PART == "left": return left()
+    if PART == "feed":   # The home feed, swiped right after opening it, over and over.
+        for what in ("opened from the inbox", "opened from the phone's home screen"):
+            got = []
+            for ms in (20, 60, 120, 200, 300, 450) * 3:
+                home(); open_(IG, "inbox"); clear(); t = Touch()
+                if what.endswith("inbox"): t.tap(tabx(0), TABY).wait(ms)
+                else: home(); clear(); sh(f"am start -n {IG}/ph.tamana.bench.Fake --es screen home >/dev/null &"); t.wait(ms)
+                for _ in range(4): t.up().wait(200)
+                t.wait(800).go(); n = has(logs(), "FEED"); got.append(n)
+                if n > 3: print("   slipped", ms, n, logs()[:3], "| Tama Na:", [y.split("WHY", 1)[1][:110] for y in sh("logcat -d -s WHY:I").splitlines() if " ms after " in y][:8])
+            row(f"home feed {what}, swiped at once: feed lines moved per try", got, max(got) <= 3)
+        return
     for jank in (0, 700, 1500) if PART != "rest" else ():
         got, out, n = [], 0, 0
         for d in (150, 200, 250, 300, 400, 500, 800, 1200, 1800) * 2:

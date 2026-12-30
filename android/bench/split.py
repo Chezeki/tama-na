@@ -77,7 +77,7 @@ def main():
         up, low = g; print("   in use:", focus()); n = moved(up, "BRAVE"); row("a browser feed beside an app Tama Na doesn't know", n, n == 0)
         sh("am start -n com.android.settings/.Settings"); time.sleep(2); back("Go back there too", up)
     for p in (IG, X, BRAVE, OPERA, "com.android.settings"): sh("am force-stop " + p)
-    home(); time.sleep(3); row("windows left behind on the home screen", windows(), windows() == 0)
+    home(); time.sleep(3); n = windows(); row("windows left behind on the home screen", (n, ours() if n else ""), n == 0)
     p = sh(f"cat /data/data/{ME}/shared_prefs/tamana.xml"); e = re.findall(r'name="error">(.*?)</string>', p, re.S); row("swallowed errors", e[0][:900] if e else "none", not e)
     print(f"\n{len(rows) - len(fails)} of {len(rows)} fine"); [print("  needs a look:", f) for f in fails]
 if __name__ == "__main__": clear(); open_(IG, "chat"); origin(); main(); finish()
