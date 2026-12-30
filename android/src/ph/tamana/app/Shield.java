@@ -188,11 +188,7 @@ final class Shield {
      * Android drops it as soon as we send a touch of our own, so tap our own lock, which ignores that tap.
      */
     void cancelTouch() {
-        if (view == null) return;
-        if (!(view instanceof Lock)) {   // A cover. Up to Android 14 any touch of ours will do, so make one beside the screen, where it can't press anything.
-            if (EDGE == 0) host.touch(OUTSIDE, wantTop + wantHeight / 2f, OUTSIDE, wantTop + wantHeight / 2f, 10);
-            return;
-        }
+        if (!(view instanceof Lock)) return;
         final Lock v = (Lock) view;
         if (EDGE > 0) { felt = false; host.letGo(frameLeft, wantTop + wantHeight / 2f); return; }
         final float gx = frameLeft + 24 * dp, gy = wantTop + wantHeight / 2f;
@@ -207,7 +203,6 @@ final class Shield {
      * So there the lock leaves this one column of pixels at the left edge free, for our own touch to reach the app.
      */
     private static final int EDGE = android.os.Build.VERSION.SDK_INT >= 35 ? 1 : 0;
-    private static final float OUTSIDE = 20000;
     /** A real finger has landed on the lock, so it works and nothing needs taking away anymore. */
     volatile boolean felt;
 

@@ -36,7 +36,8 @@ def sideways(g):
     row("sideways: both halves are there", (a, b), bool(a and b and a != b and max(a[2], b[2]) > max(a[3], b[3])))
     if a and b:
         use(app(IG, "home")); use(app(BRAVE, PLAIN)); n = moved(a, "FEED"); row("sideways: Instagram's feed beside a harmless page in use", n, n == 0)
-        use(app(BRAVE, PLAIN)); n = moved(b, "BRAVE"); row("sideways: the harmless page scrolls", n, n >= 2)
+        svc = sh("settings get secure enabled_accessibility_services").strip(); sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); print("   without Tama Na:", logs()[:8], "in use:", focus()); sh("settings put secure enabled_accessibility_services " + svc); time.sleep(5)
+        use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); l = logs(); n = has(l, "BRAVE"); print("   ", l[:8], why(), ours(), "in use:", focus()); row("sideways: the harmless page scrolls", n, n >= 2)
         use(app(BRAVE, FEED)); x, y = moved(a, "FEED"), moved(b, "BRAVE"); shot("side-split2"); row("sideways: a feed in both halves", (x, y), x + y == 0)
         use(app(IG, "chat")); use(app(BRAVE, PLAIN)); x, y = moved(a, "CHAT"), moved(b, "BRAVE"); row("sideways: a chat and a harmless page both scroll", (x, y), x >= 2 and y >= 2)
         use(app(IG, "home")); sh("settings put system user_rotation 0"); time.sleep(4); a = where(IG); n = moved(a, "FEED") if a else None; row("turned back up: Instagram's feed", (a, n), n == 0)

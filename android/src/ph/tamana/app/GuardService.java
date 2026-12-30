@@ -129,7 +129,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (scanner == null) return;
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { poke(250); return; }
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { settled = SystemClock.uptimeMillis() + SETTLE; poke(250); return; }
         if (e.getPackageName() == null) return;
         String pkg = e.getPackageName().toString();
         String app = Rules.appFor(pkg);
@@ -145,6 +145,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
         if (app == null && !full) return;   // Any other app: look no further.
         if (open()) return;
         boolean opened = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        if (opened) settled = SystemClock.uptimeMillis() + SETTLE;
         // A new page right after a tap in a chat is most likely the reel. Don't wait to be sure.
         if (opened && app != null && app.equals(front) && !shielded && preTouch == 0 && !typing && tapCouldOpenVideo(app) && SystemClock.uptimeMillis() - lastTouch < 2500) {
             final long since = SystemClock.uptimeMillis();
@@ -467,6 +468,13 @@ public final class GuardService extends AccessibilityService implements Shield.H
         else if (e.getFromIndex() > firstPage) { firstPage = -1; if (backIsOurs()) performGlobalAction(GLOBAL_ACTION_BACK); }
     }
 
+    /**
+     * Windows come and go in steps, and a look halfway can still see the app that is leaving. If nothing moves after that,
+     * no other look would follow. So there is always one more when things have settled.
+     */
+    private static final int SETTLE = 900;
+    private volatile long settled;
+
     private long due;
 
     /** One scan is queued at a time. A sooner request moves it up. */
@@ -490,6 +498,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             if (!power.isInteractive()) { clear(); beside.rest(); return; }   // Screen off: rest until it comes back on.
             try { look(); } catch (RuntimeException e) { fail(e); setGuard(null); clear(); }
             beside.rest();   // Only now, so there is no gap when a cover changes hands.
+            if (settled > start) poke(settled - start + 20);
             // Spend at most about a fifth of the time looking, so the battery survives.
             long took = SystemClock.uptimeMillis() - start;
             rest = Math.max(GAP, Math.min(700, took * 4));
@@ -596,20 +605,20 @@ public final class GuardService extends AccessibilityService implements Shield.H
         }
         lastWhy = why;
         // A reel that this look found before the quick look did. A finger that is already swiping still has to be taken off it.
-        final boolean caught = !shielded && !aside && (d.kind == Rules.Kind.COVER || !muted && Rules.players(s.app).length > 0);
+        final boolean caught = !shielded && !muted && d.kind == Rules.Kind.LOCK && !aside && Rules.players(s.app).length > 0;
         shielded = true;
         final String line = line(s.app, d), button = d.messages != null ? "Go to messages" : d.backButton ? "Go back" : null;
         ui.post(new Runnable() {
             @Override public void run() {
                 if (live == null || now != d) return;
                 // Still loading: put the cover where it will end up, so it goes up once and stays.
-                if (w == null && leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); if (caught) shield.cancelTouch(); return; }
+                if (w == null && leaving && d.toTop != null && look != null && look[0] == size.x && look[1] == size.y) { showHome(look); return; }
                 shield.loose = Rules.X.equals(s.app);
                 frame(w);
                 shield.floor(d.floor, d.hole);
                 shield.strip(d.stripTop, d.top, d.row != null && !rowStuck);
                 shield.show(d.kind, d.top, d.bottom, leaving ? "" : "Tama na.", leaving ? "" : line, leaving ? null : button,  d.kind == Rules.Kind.COVER || !d.why.equals("Explore"));
-                if (caught && (d.kind == Rules.Kind.COVER || !shield.felt)) shield.cancelTouch();
+                if (caught && !shield.felt) shield.cancelTouch();
             }
         });
 
@@ -757,7 +766,7 @@ public final class GuardService extends AccessibilityService implements Shield.H
             // Asking only once left our touch listener up on the home screen when that was slow to appear.
             // A system message over an app that isn't ours to watch has no app in use at all. Then there is nothing to wait for.
             if (full && elsewhere(all)) setFull(false);
-            else if (full) poke(unanswered++ < 10 ? 500 : 3000);
+            if (unanswered++ < 10) poke(500); else if (full) poke(3000);
             front = null;
             return null;
         }
