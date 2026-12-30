@@ -86,6 +86,9 @@ def left():
     got, bad = [], []   # Leaving at every possible moment, with the app killed on the way out.
     for i in range(24):
         p, s = ((X, "home"), ("com.brave.browser", "example.org"), (IG, "chat"))[i % 3]; home(); sh(f"am start -n {p}/ph.tamana.bench.Fake --es screen {s}; sleep {.3 + i % 8 * .15:.2f}; " + (f"am force-stop {p}; input keyevent HOME" if i % 2 else f"input keyevent HOME; am force-stop {p}")); time.sleep(4); got.append(windows()); bad += ours() if got[-1] else []
+        if got[-1]:
+            print(f"   try {i}, {p}:", re.findall(r"mCurrentFocus=.*", sh("dumpsys window"))[-1:], ours()); print("     ", "\n      ".join(sh("logcat -d -v uptime -s LOOK:I WHY:I").splitlines()[-9:]), flush=True)
+            time.sleep(5); print("      5 s later:", windows())
     row("left in a hurry, 24 times: our windows 4 s later", (got, bad), sum(got) == 0)
     sh("am start -n com.android.settings/.Settings"); time.sleep(4); row("in an app Tama Na doesn't watch: our windows", ours(), not ours())
 TOP = 0

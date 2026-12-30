@@ -30,17 +30,18 @@ def back(name, r):
     Touch().tap((r[0] + r[2]) / 2, y).wait(2200).go(); l = logs(); shot("back")
     row(name, l, has(l, "BACK from " + FEED) == 1 and has(l, "BACK") == 1 and has(l, "SCREEN example.org") == 1)
 
+def turn(): sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(4)
 def sideways(g):
-    """The same two halves with the phone on its side: next to each other, or above each other on phones that keep it that way."""
-    use(app(IG, "home")); use(app(BRAVE, PLAIN)); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); a, b = where(IG), where(BRAVE); print("   sideways halves", a, b); shot("side-split")
+    """The same two halves with the phone on its side: next to each other, or above each other on phones that keep it that way. The tool that swipes lets the phone turn back up when it is done, so turn it again before every try."""
+    use(app(IG, "home")); use(app(BRAVE, PLAIN)); turn(); a, b = where(IG), where(BRAVE); print("   sideways halves", a, b); shot("side-split")
     row("sideways: both halves are there", (a, b), bool(a and b and a != b and max(a[2], b[2]) > max(a[3], b[3])))
     if a and b:
-        use(app(IG, "home")); use(app(BRAVE, PLAIN)); n = moved(a, "FEED"); row("sideways: Instagram's feed beside a harmless page in use", n, n == 0)
-        svc = sh("settings get secure enabled_accessibility_services").strip(); sh("settings put secure enabled_accessibility_services x/y"); time.sleep(2); use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); print("   without Tama Na:", logs()[:8], "in use:", focus()); sh("settings put secure enabled_accessibility_services " + svc); time.sleep(5)
-        use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); l = logs(); n = has(l, "BRAVE"); print("   ", l[:8], why(), ours(), "in use:", focus()); row("sideways: the harmless page scrolls", n, n >= 2)
-        use(app(BRAVE, FEED)); x, y = moved(a, "FEED"), moved(b, "BRAVE"); shot("side-split2"); row("sideways: a feed in both halves", (x, y), x + y == 0)
-        use(app(IG, "chat")); use(app(BRAVE, PLAIN)); x, y = moved(a, "CHAT"), moved(b, "BRAVE"); row("sideways: a chat and a harmless page both scroll", (x, y), x >= 2 and y >= 2)
-        use(app(IG, "home")); sh("settings put system user_rotation 0"); time.sleep(4); a = where(IG); n = moved(a, "FEED") if a else None; row("turned back up: Instagram's feed", (a, n), n == 0)
+        turn(); use(app(IG, "home")); use(app(BRAVE, PLAIN)); n = moved(a, "FEED"); row("sideways: Instagram's feed beside a harmless page in use", n, n == 0)
+        svc = sh("settings get secure enabled_accessibility_services").strip(); sh("settings put secure enabled_accessibility_services x/y"); turn(); use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); print("   without Tama Na:", logs()[:8], "in use:", focus()); sh("settings put secure enabled_accessibility_services " + svc); time.sleep(5)
+        turn(); use(app(BRAVE, PLAIN)); clear(); swipes(b, 3).wait(500).go(); l = logs(); n = has(l, "BRAVE"); print("   ", l[:8], why(), ours(), "in use:", focus()); row("sideways: the harmless page scrolls", n, n >= 2)
+        turn(); use(app(BRAVE, FEED)); x = moved(a, "FEED"); turn(); y = moved(b, "BRAVE"); shot("side-split2"); row("sideways: a feed in both halves", (x, y), x + y == 0)
+        turn(); use(app(IG, "chat")); use(app(BRAVE, PLAIN)); x = moved(a, "CHAT"); turn(); y = moved(b, "BRAVE"); row("sideways: a chat and a harmless page both scroll", (x, y), x >= 2 and y >= 2)
+        use(app(IG, "home")); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0"); time.sleep(4); a = where(IG); n = moved(a, "FEED") if a else None; row("turned back up: Instagram's feed", (a, n), n == 0)
     sh("settings put system user_rotation 0"); [sh("am force-stop " + p) for p in (IG, BRAVE)]; home(); time.sleep(4); row("sideways: windows left behind", windows(), windows() == 0)
 
 def main():
