@@ -263,7 +263,7 @@ public final class Rules {
 
         if (reels != null) {
             // Swiping on from a friend's reel lands on "Suggested". Nobody sent you that one, so back to the chat.
-            if (b("instagram_reels") && (s.from.equals("messages") && title("suggested") || says("send to chat"))) {
+            if (b("instagram_reels") && (s.from.equals("messages") && (title("suggested") || title(SUGGESTED)) || says("send to chat"))) {
                 Decision d = leave("suggested reel", 0, navTop, null, null);
                 d.back = true;
                 return d;
@@ -301,7 +301,7 @@ public final class Rules {
         }
 
         // Saved is opened from your profile, so the profile button stays lit. Tell them apart by the page itself.
-        if (title("saved", "all posts", "saved posts", "saved reels") || hasIdPart("saved_collection") || hasIdPart("save_collection") || hasIdPart("saved_home"))
+        if (title("saved", "all posts", "saved posts", "saved reels") || title(SAVED) || hasIdPart("saved_collection") || hasIdPart("save_collection") || hasIdPart("saved_home"))
             return allow("saved");
         if (selected("profile_tab")) return allow(back == null ? "profile" : "page under profile");
 
@@ -865,6 +865,9 @@ public final class Rules {
     private static final String[] INBOX = words("Bandeja de entrada|Buzón|Mensajes|Caixa de entrada|Mensagens|Boîte de réception|Messages|Posteingang|Postfach|Nachrichten|Posta in arrivo|Messaggi|Postvak IN|Inbox|Berichten|Kotak Masuk|Pesan|Peti Masuk|Hộp thư|กล่องข้อความ|กล่องจดหมาย|Gelen Kutusu|Skrzynka odbiorcza|Wiadomości|Входящие|Вхідні|صندوق الوارد|علبة الوارد|תיבת דואר נכנס|इनबॉक्स|メッセージ|受信トレイ|받은 메시지함|메시지함|收件箱|收件匣|消息|訊息|Inkorg|Indbakke|Innboks");
     private static final String[] PROFILE = words("Perfil|Profil|Profilo|Profiel|Hồ sơ|โปรไฟล์|Профиль|Профіль|الملف الشخصي|الحساب|פרופיל|प्रोफ़ाइल|プロフィール|프로필|个人资料|個人資料|個人檔案|Propayl|Mi perfil|Mon profil");
     private static final String[] BOOKMARKS = words("Guardados|Elementos guardados|Itens salvos|Itens Guardados|Salvos|Marcadores|Favoritos|Signets|Lesezeichen|Segnalibri|Bladwijzers|Markah|Bookmark|Penanda buku|Penanda halaman|Dấu trang|บุ๊กมาร์ก|บุ๊คมาร์ก|Yer İşaretleri|Zakładki|Закладки|العلامات المرجعية|الإشارات المرجعية|סימניות|बुकमार्क|ブックマーク|북마크|书签|書籤|Mga Bookmark|Bokmärken|Bogmærker|Bokmerker|Historial|Histórico|Historique|Verlauf|Cronologia|Geschiedenis|Riwayat|Lịch sử|ประวัติ|Geçmiş|Historia|История|履歴|历史记录|기록");
+    /** Instagram's own names for Saved and for all saved posts. Without these, saved reels are held still one by one on phones in other languages. */
+    private static final String[] SAVED = words("Guardado|Guardados|Todas las publicaciones|Salvos|Itens salvos|Todas as publicações|Todos os posts|Enregistré|Enregistrés|Enregistrements|Éléments enregistrés|Toutes les publications|Gespeichert|Alle Beiträge|Salvati|Elementi salvati|Tutti i post|Opgeslagen|Alle berichten|Disimpan|Tersimpan|Semua Postingan|Semua Kiriman|Đã lưu|Tất cả bài viết|บันทึกแล้ว|ที่บันทึกไว้|โพสต์ทั้งหมด|Kaydedilenler|Kaydedildi|Tüm Gönderiler|Zapisane|Wszystkie posty|Сохраненное|Сохранённое|Все публикации|العناصر المحفوظة|المحفوظة|كل المنشورات|जो सेव किया गया है|सेव किया गया|सभी पोस्ट|保存済み|すべての投稿|저장됨|저장된 항목|모든 게시물|已保存|收藏夹|所有帖子|我的珍藏|所有貼文|Na-save|Mga Na-save|Lahat ng Post");
+    private static final String[] SUGGESTED = words("Sugerencias|Sugerido|Sugeridos|Sugerencias para ti|Sugestões|Sugestões para você|Suggestions|Suggéré|Vorgeschlagen|Vorschläge|Suggeriti|Suggerimenti|Voorgesteld|Disarankan|Saran|Được đề xuất|Đề xuất|แนะนำ|Önerilen|Önerilenler|Proponowane|Рекомендации|Рекомендуемое|مقترح|مقترحات|सुझाव|おすすめ|추천|推荐|建议|建議|Iminumungkahi|Mga Suhestyon");
     private static final String[] SETTINGS = words("Configuración|Ajustes|Configuración y privacidad|Configurações|Configurações e privacidade|Definições e privacidade|Paramètres|Paramètres et confidentialité|Einstellungen|Einstellungen und Datenschutz|Impostazioni|Impostazioni e privacy|Instellingen|Instellingen en privacy|Pengaturan|Pengaturan dan privasi|Tetapan dan privasi|Cài đặt|Cài đặt và quyền riêng tư|การตั้งค่า|การตั้งค่าและความเป็นส่วนตัว|Ayarlar|Ayarlar ve gizlilik|Ustawienia|Ustawienia i prywatność|Настройки|Настройки и конфиденциальность|الإعدادات|الإعدادات والخصوصية|सेटिंग और गोपनीयता|設定|設定とプライバシー|설정|설정 및 개인정보|设置|设置和隐私|設定和隱私|Mga setting|Mga setting at privacy|Listas|Listes|Listen|Liste|Lijsten|Daftar|Senarai|Danh sách|Listeler|Listy|Списки|القوائم|リスト|리스트|列表|Mga Listahan|Mga List|Borradores|Rascunhos|Brouillons|Entwürfe|Bozze|Concepten|Draf|Taslaklar|Szkice|Черновики|下書き|草稿");
     private static final String[] EDIT_PROFILE = words("Editar perfil|Configurar perfil|Éditer le profil|Modifier le profil|Profil bearbeiten|Modifica profilo|Profiel bewerken|Edit profil|Chỉnh sửa hồ sơ|แก้ไขโปรไฟล์|Profili düzenle|Edytuj profil|Изменить профиль|Редактировать профиль|Редагувати профіль|تعديل الملف الشخصي|עריכת פרופיל|प्रोफ़ाइल संपादित करें|プロフィールを編集|프로필 수정|프로필 편집|编辑个人资料|編輯個人資料|I-edit ang profile");
     private static final String[][] FOLLOWS = {words("Siguiendo|Seguidores"), words("Seguindo|Seguidores"), words("A seguir|Seguidores"), words("Abonnements|Abonnés"), words("Folge ich|Follower"),

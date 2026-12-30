@@ -128,7 +128,7 @@ final class Store {
 
     int build() { return build; }
     String note() { return p.getString("note", ""); }
-    void setNote(String v) { p.edit().putString("note", v == null ? "" : v.length() > 140 ? v.substring(0, 140) : v).apply(); }
+    void setNote(String v) { p.edit().putString("note", v == null ? "" : v.length() > 140 ? v.substring(0, Character.isHighSurrogate(v.charAt(139)) ? 139 : 140) : v).apply(); }
 
     /** Where the cover went on Instagram's Home last time, so it can go up before the page is even read. */
     int[] home() {

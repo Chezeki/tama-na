@@ -233,6 +233,11 @@ public class RulesTest {
             String[] bare = new String[6]; for (int i = 0; i < 6; i++) bare[i] = F[i].split("[,\\u3001\\u060c]")[0].replaceAll("\\p{Nd}.*", "").trim();
             for (int i = 0; i < 3; i++) { screen("facebook"); bar(bare, rtl ? 5 - i : i, 300); is(l + "FB without numbers, button " + (i + 1), i < 2 ? Kind.COVER : Kind.ALLOW, null); }
         }
+        // Instagram's Saved. The switch for it starts off, so everything in there scrolls.
+        for (String w : new String[]{"Guardado", "Salvos", "Na-save", "Kaydedilenler", "\u4fdd\u5b58\u6e08\u307f", "Disimpan"}) {
+            screen("instagram"); igTabs("profile_tab"); add("action_bar_button_back", 0, 100, 150, 280); text(w, 200, 130, 700, 230); is("IG Saved page by name: " + w, Kind.ALLOW, "saved"); }
+        screen("instagram"); s.from = "messages"; text("Sugerencias", 200, 130, 700, 230); add("clips_viewer_view_pager", 0, 0, 1440, 2850); d = is("Spanish: IG reel after a friend's reel", Kind.COVER, "suggested reel"); check("goes back to the chat", d.back);
+        screen("instagram"); igTabs("profile_tab"); add("action_bar_button_back", 0, 100, 150, 280); text("guardado_2024", 200, 130, 700, 230); is("IG account that starts like the word Saved", Kind.ALLOW, "page under profile");
         // What X's own help pages call Bookmarks, settings and "edit profile" (help.x.com, read 2026-12-30). The rest of the lists are general knowledge.
         for (String w : new String[]{"Elementos guardados", "Itens salvos", "\u30d6\u30c3\u30af\u30de\u30fc\u30af", "Markah", "Signets", "Lesezeichen", "Segnalibri", "\u0417\u0430\u043a\u043b\u0430\u0434\u043a\u0438", "Yer \u0130\u015faretleri", "Bookmarks"}) {
             bar5("x", all[5][1], 0); text(w, 200, 150, 700, 230); is("X bookmarks by name: " + w, Kind.ALLOW, "bookmarks"); }
