@@ -1,0 +1,25 @@
+name: Try the PC version
+
+# Loads the PC version in a browser on real Windows, on made-up pages. Never releases anything and has no secrets.
+on:
+  push:
+    branches: [claude/project-thread-d2xysf]
+    paths: [pc/**, pc-test/**, .github/workflows/pc.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: node pc-test/rules.test.js
+      - name: Get a browser
+        working-directory: pc-test
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install chromium --no-shell
+      - run: node pc-test/browser.test.js

@@ -18,7 +18,9 @@ function tamanaRoute(host, path, query) {
   }
   if (/tiktok\.com$/.test(host)) {
     if ((m = p.match(/^\/@[^/]+\/(?:video|photo)\/(\d+)$/))) return { app: "tiktok", mode: "lock", item: m[1] };
-    if (/^(\/[a-z]{2,3}(-[A-Za-z]{2,4}){0,2}(?=\/)|\/[a-z]{2}(-[A-Za-z]{2})?)?(\/|\/foryou|\/following|\/friends|\/explore|\/live|\/shortdrama)?$/.test(p) && !/^\/(messages|search|@)/.test(p))
+    // The language in front, such as /en, /pt-BR, /zh-Hant-TW, /es-419 or /fil-PH. Other three-letter ones only count
+    // with a feed behind them, because /faq is a page. /tag/live is a hashtag.
+    if (/^(\/([a-z]{2}|fil|ceb|(?!tag)[a-z]{3}(?=[^/]*\/))(-([Hh]an[st]|[A-Z][a-z]{3}))?(-([A-Za-z]{2}|\d{3}))?)?(\/|\/foryou|\/following|\/friends|\/explore|\/live|\/shortdrama)?$/.test(p))
       return { app: "tiktok", mode: "feed", messages: "/messages" };
     return { app: "tiktok", mode: "free" };
   }
