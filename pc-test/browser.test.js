@@ -20,13 +20,18 @@ ${Array.from({ length: 12 }, (_, i) => `<article data-e2e="recommend-list-item-c
       link: c?.querySelector("a").getAttribute("href"), y: scrollY };
   });
   const open = async (a, page = first) => { await page.goto("https://www.tiktok.com" + a); await page.waitForSelector("html[data-tamana-mode]", { state: "attached", timeout: 5000 }); };
-  const scroll = async (page = first) => { await page.mouse.move(640, 400); await page.mouse.wheel(0, 700); await page.waitForTimeout(250); return (await state(page)).y; };
+  // Windows glides to where it is going and can be slow about it: a page that may move gets 3 seconds, one that may not is watched for 0.6.
+  const scroll = async (page = first, may = false) => {
+    await page.mouse.move(640, 400); await page.mouse.wheel(0, 700);
+    if (may) await page.waitForFunction(() => scrollY > 0, null, { timeout: 3000 }).catch(() => {}); else await page.waitForTimeout(600);
+    return (await state(page)).y;
+  };
   const left = [...cases];
   await Promise.all([first, ...await Promise.all([1, 2, 3].map(() => ctx.newPage()))].map(async tab => {
     for (let c; c = left.shift();) {
       const [a, want] = c;
       await open(a, tab);
-      const s = await state(tab), y = await scroll(tab);
+      const s = await state(tab), y = await scroll(tab, want === "free");
       check(a, s.mode === want && s.covered === (want === "feed") && (want === "free" ? y > 0 : y === 0), JSON.stringify({ want, ...s, y }));
       if (want === "feed") check(a + " messages button", s.link === "/messages", s.link);
     }
@@ -46,7 +51,7 @@ ${Array.from({ length: 12 }, (_, i) => `<article data-e2e="recommend-list-item-c
   await pop.locator('label:has([data-a="tiktok"])').click();
   await open("/fil/"); check("still covered during the 10 minutes", (await state()).covered);
   await pop.evaluate(() => chrome.storage.local.set({ apps: { tiktok: Date.now() - 1 } }));
-  await page.waitForTimeout(700); check("switched off", !(await state()).covered && await scroll() > 0);
+  await page.waitForTimeout(700); check("switched off", !(await state()).covered && await scroll(first, true) > 0);
   await pop.evaluate(() => chrome.storage.local.set({ apps: { tiktok: true } }));
   await page.waitForTimeout(700); check("switched on again", (await state()).covered);
   await ctx.close(); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
